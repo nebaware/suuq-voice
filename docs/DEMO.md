@@ -18,8 +18,12 @@
 5. **Edge trade-offs (60 s).** Show `docs/SERVERLESS_EDGE.md` §4.3: latency/bandwidth/location
    mapping, the offline laptop = the irrigation-controller analogy, vendor lock-in answered by
    running the same handler on Cloudflare AND Node.
-6. **Close (30 s).** `npm test` — 19 tests green including the full loop; zero runtime
+6. **Close (30 s).** `npm test` — 36 tests green including the full loop; zero runtime
    dependencies; deploy is one command (`npx wrangler deploy`).
+7. **Optional v1.1 wow moment (45 s).** `npm run demo` steps 14-21: the deals engine ranks
+   the cheaper vendor with a localized reason, a restock alert fires when a new avocado
+   listing is confirmed, the Chapa sandbox completes a payment, and the analytics API shows
+   GMV + top products — all computed inside the edge isolate.
 
 ## B. Hackathon use (48-hour build plan is in the SDLC blueprint §13)
 
@@ -30,8 +34,8 @@
    with `secret_token` = your `TELEGRAM_WEBHOOK_SECRET`.
 4. **Demo-day fallbacks (rehearse!):**
    - Live AI stalls → fixtures + rules provider already power the demo (no network needed);
-   - Telegram unreachable → web catalog mirror + `/simulate` on the laptop screen;
-   - telebirr sandbox fails → cash-on-pickup path (receipt confirmed at delivery).
+   - Telegram unreachable → web catalog mirror + Mini App `/app` + `/simulate` on the laptop;
+   - telebirr sandbox fails → Chapa local sandbox or cash-on-pickup (receipt confirmed at delivery).
 5. **Record the fallback video** before demo day (2 minutes, no network) — this is the one
    runbook item the team must produce themselves.
 

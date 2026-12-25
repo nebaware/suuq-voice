@@ -104,6 +104,19 @@ npx wrangler deploy                            # runs at the edge, pay-per-use
 | What crosses the network | transcript-sized payloads, receipts, bulletin digests - never bulk audio or raw databases | bandwidth lesson |
 | What stays local | vendor confirmation decisions, agent laptop fallback, market dictionary | latency lesson + connectivity lesson |
 
+## v1.1 note: the recommendation engine is an edge-native feature
+
+The recommendations/deals/trending layer (`src/services/recommend.js`) was built to prove a
+specific serverless claim: **personalization does not require a big backend**. The scoring
+model (price vs market median, seller rating, freshness, stock, zone) computes entirely
+inside the function invocation from data already in the durable snapshot - no extra network
+calls, no per-user profile server, no dedicated database. Trending counters and restock
+alerts are just more rows in the same snapshot. This is the "do selection at the edge, ship
+digests" principle applied to intelligence, not just to static assets. The Chapa adapter
+(`src/services/chapa.js`) follows the same pattern: one adapter file, and the sandbox mode
+(`chapa_local`) keeps the payment flow testable with zero network - the degradation-ladder
+philosophy extended to money.
+
 ## Honest limitations (what the instructor should probe)
 
 - The MVP uses one KV snapshot key - correct for demo scale, not for concurrent multi-region writes; the production path is the D1 schema (`schema.sql`) with per-entity tables, which the store interface already mirrors.

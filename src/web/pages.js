@@ -56,8 +56,77 @@ export function landingPage(env) {
         <li>Ratings and a hash-chained ledger build the vendor's trade record.</li>
       </ol>
     </div>
-    <p><a class="btn" href="/catalog">Open the catalog</a> &nbsp; <a href="/api/health">health</a> · <a href="/api/stats">stats</a></p>
+    <p><a class="btn" href="/app">Open the storefront app</a> &nbsp; <a href="/catalog">catalog</a> · <a href="/api/health">health</a> · <a href="/api/stats">stats</a></p>
     <p class="muted">Final project for "Recent Topics of Software Engineering" - group theme: Serverless and Edge Computing. See docs/SERVERLESS_EDGE.md in the repository for the concept mapping.</p>
+  `);
+}
+
+// Telegram Mini App storefront (also works as a standalone web page in guest mode).
+// Inside Telegram, initData is validated server-side (HMAC-SHA256 keyed with "WebAppData")
+// before any personalization; outside Telegram the page stays read-only guest mode.
+export function miniAppPage(env) {
+  return page("Storefront", `
+    <h1>Suuq Voice <span class="badge">Mini App</span></h1>
+    <p class="tag" id="who">Guest mode - open through Telegram for your personalized picks.</p>
+    <div id="tabs" style="margin:12px 0;">
+      <button class="btn" data-tab="catalog" style="background:var(--accent)">Catalog</button>
+      <button class="btn" data-tab="deals" style="background:#fff;color:#2B5473;border:1px solid var(--line)">🔥 Deals</button>
+      <button class="btn" data-tab="trending" style="background:#fff;color:#2B5473;border:1px solid var(--line)">📈 Trending</button>
+      <button class="btn" data-tab="foryou" style="background:#fff;color:#2B5473;border:1px solid var(--line)">🎯 For you</button>
+    </div>
+    <div id="list"><p class="muted">Loading…</p></div>
+    <p class="muted">Tap a listing to reserve it in the chat: open the bot and press the matching listing button.</p>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+    (function () {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      var buyer = null;
+      if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+      async function load(tab) {
+        var list = document.getElementById("list");
+        list.innerHTML = '<p class="muted">Loading…</p>';
+        try {
+          var url = "/api/listings";
+          if (tab === "deals") url = "/api/deals?lang=en";
+          else if (tab === "trending") url = "/api/trending";
+          else if (tab === "foryou") url = "/api/recommendations?lang=en" + (buyer ? "&buyer=" + encodeURIComponent(buyer.id) : "");
+          var res = await fetch(url);
+          var data = await res.json();
+          var items = tab === "trending"
+            ? (data.trending || []).map(function (r) { return "<div class='card'><b>" + r.product + "</b> · " + r.market + "<br><span class='muted'>👁 " + r.views + " views · 🛒 " + r.orders + " orders</span></div>"; }).join("")
+            : (data.deals || data.recommendations || data.listings || []).map(function (d) {
+                var why = (d.reasons || []).map(function (r) { return r.key.replace("reason", ""); }).join(" · ");
+                return "<div class='card'><b>" + (d.title || d.product) + "</b><br><span class='muted'>" +
+                  (d.score ? Math.round(d.score * 100) + "% match " : "") + (why ? "· " + why : "") +
+                  " · " + (d.seller || "") + (d.market ? " · " + d.market : "") + "</span></div>";
+              }).join("");
+          list.innerHTML = items || "<p class='muted'>Nothing here yet.</p>";
+        } catch (e) { list.innerHTML = "<p class='muted'>Could not load: " + e + "</p>"; }
+      }
+      document.getElementById("tabs").addEventListener("click", function (ev) {
+        var b = ev.target.closest("button[data-tab]");
+        if (b) {
+          document.querySelectorAll("#tabs .btn").forEach(function (x) {
+            x.style.background = x === b ? "var(--accent)" : "#fff";
+            x.style.color = x === b ? "#fff" : "#2B5473";
+          });
+          load(b.dataset.tab);
+        }
+      });
+      if (tg && tg.initData) {
+        fetch("/api/app/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: tg.initData }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.ok && !d.guest) {
+              buyer = d.user;
+              document.getElementById("who").textContent = "Hello " + (d.user.name || d.user.id) + " (" + d.user.role + ") - picks are tuned for you.";
+            }
+            load("catalog");
+          })
+          .catch(function () { load("catalog"); });
+      } else { load("catalog"); }
+    })();
+    </script>
   `);
 }
 
@@ -86,18 +155,22 @@ export function catalogPage(env, { lang = "am", market = null } = {}) {
 
 export function payPage(env, session) {
   const order = env.state.orders[session.orderId];
-  return page("telebirr sandbox checkout", `
-    <h1>telebirr <span class="badge">SANDBOX</span></h1>
-    <p class="tag">This is a <b>simulation</b> of the telebirr checkout for the hackathon demo. No real money moves.</p>
+  const isChapa = String(session.provider).startsWith("chapa");
+  const title = isChapa ? "Chapa sandbox checkout" : "telebirr sandbox checkout";
+  return page(title, `
+    <h1>${isChapa ? "Chapa" : "telebirr"} <span class="badge">SANDBOX</span></h1>
+    <p class="tag">This is a <b>simulation</b> of the ${isChapa ? "Chapa hosted checkout" : "telebirr checkout"} for the hackathon demo. No real money moves.
+    ${isChapa ? "With CHAPA_PRIVATE_KEY configured, the buyer is redirected to Chapa's hosted checkout instead." : ""}</p>
     <div class="card">
       <table><tr><th>Field</th><th>Value</th></tr>
         <tr><td>Order</td><td>${session.orderId}</td></tr>
         <tr><td>Product</td><td>${order ? order.productCode : "-"}</td></tr>
         <tr><td>Amount</td><td>${session.amountBirr} birr</td></tr>
+        <tr><td>Provider</td><td>${session.provider}</td></tr>
         <tr><td>Reference</td><td>${session.ref}</td></tr>
       </table>
     </div>
-    <form method="GET" action="/payments/callback/telebirr_mock">
+    <form method="GET" action="/payments/callback/${session.provider}">
       <input type="hidden" name="ref" value="${session.ref}">
       <input type="hidden" name="result" value="success">
       <button class="btn" type="submit">✅ Approve payment (sandbox)</button>

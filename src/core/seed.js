@@ -8,6 +8,7 @@ export function seedState(state) {
   const now = new Date().toISOString();
   const users = [
     { id: "u-chaltu", handle: "@chaltu", name: "Chaltu (fruit vendor)", role: "seller", lang: "orm" },
+    { id: "u-kedir",  handle: "@kedir",  name: "Kedir (wholesale vendor)", role: "seller", lang: "som" },
     { id: "u-yusuf",  handle: "@yusuf",  name: "Yusuf (wholesale buyer)", role: "buyer", lang: "som" },
     { id: "u-abebe",  handle: "@abebe",  name: "Abebe (bajaj driver)", role: "driver", lang: "am" },
     { id: "u-muna",   handle: "@muna",   name: "Muna (market agent)", role: "agent", lang: "am" },
@@ -58,17 +59,42 @@ export function seedState(state) {
     },
   };
 
+  // Price history (last ~10 days) for the price-intelligence trends: rising mango,
+  // falling tomato, stable banana/onion, mild avocado dip. DEMO values.
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 3600 * 1000).toISOString();
+  const hist = (pairs, kind = "trade") => pairs.map(([d, p]) => ({ ts: daysAgo(d), p, k: kind }));
+  state.priceHistory = {
+    "ashewa:mango":   hist([[9, 60], [7, 61], [5, 63], [3, 64], [1, 65]]),
+    "kefira:tomato":  hist([[9, 52], [7, 50], [5, 48], [3, 46], [1, 45]]),
+    "taiwan:banana":  hist([[9, 55], [7, 55], [5, 54], [3, 55], [1, 55]]),
+    "taiwan:onion":   hist([[9, 58], [7, 59], [5, 59], [3, 60], [1, 60]]),
+    "ashewa:avocado": hist([[9, 155], [7, 152], [5, 150], [3, 150], [1, 148]]),
+    "ashewa:papaya":  hist([[9, 72], [7, 71], [5, 70], [3, 71], [1, 70]]),
+  };
+  // Recommendation-engine counters (lifetime views/orders per market:product).
+  state.metrics = {
+    views:  { "ashewa:mango": 12, "taiwan:banana": 8, "kefira:tomato": 6, "ashewa:avocado": 3, "taiwan:onion": 4 },
+    orders: { "ashewa:mango": 2, "kefira:tomato": 1 },
+  };
+
   return state;
 }
 
 export function seedListings(state, { listingsService }) {
   const seeds = [
-    { fixture: "orm_mango",   seller: "u-chaltu", qty: 20, unit: "kg", price: 65,  market: "ashewa", product: "mango",   lang: "orm" },
+    // 62 (not 65) so the orm_mango fixture (65) does not trip the duplicate-listing guard
+    { fixture: "orm_mango",   seller: "u-chaltu", qty: 20, unit: "kg", price: 62,  market: "ashewa", product: "mango",   lang: "orm" },
     { fixture: "am_papaya",   seller: "u-chaltu", qty: 15, unit: "kg", price: 70,  market: "ashewa", product: "papaya",  lang: "am" },
     { fixture: "som_banana",  seller: "u-chaltu", qty: 30, unit: "kg", price: 55,  market: "taiwan", product: "banana",  lang: "som" },
     { fixture: "orm_tomato",  seller: "u-chaltu", qty: 40, unit: "kg", price: 45,  market: "kefira", product: "tomato",  lang: "orm" },
     { fixture: "am_onion",    seller: "u-chaltu", qty: 50, unit: "kg", price: 60,  market: "taiwan", product: "onion",   lang: "am" },
     { fixture: "som_avocado", seller: "u-chaltu", qty: 12, unit: "kg", price: 150, market: "ashewa", product: "avocado", lang: "som" },
+    // Second vendor -> competitive prices so the recommendation engine has real signal
+    // (Kedir undersells mango/avocado; the deals ranking picks this up with a reason).
+    { fixture: "orm_mango",   seller: "u-kedir",  qty: 35, unit: "kg", price: 55,  market: "ashewa", product: "mango",   lang: "som" },
+    { fixture: "som_avocado", seller: "u-kedir",  qty: 20, unit: "kg", price: 135, market: "ashewa", product: "avocado", lang: "som" },
+    { fixture: "am_onion",    seller: "u-kedir",  qty: 60, unit: "kg", price: 58,  market: "kefira", product: "onion",   lang: "am" },
+    { fixture: "orm_tomato",  seller: "u-kedir",  qty: 25, unit: "kg", price: 48,  market: "taiwan", product: "tomato",  lang: "orm" },
   ];
   const created = [];
   for (const s of seeds) {

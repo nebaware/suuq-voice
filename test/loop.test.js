@@ -40,10 +40,18 @@ async function boot() {
 test("core loop: voice note -> confirm -> reserve -> pay -> receipt -> delivery -> rating -> ledger", async () => {
   const { call, state } = await boot();
 
+  // the confirm button carries the listing id - parse it from the keyboard, not the text
+  const draftIdFrom = (outbox) =>
+    outbox
+      .flatMap((m) => (m.keyboard || []).flat())
+      .map((b) => b.callback_data || "")
+      .find((d) => d.startsWith("confirm:"))
+      ?.split(":")[1];
+
   // 1) seller speaks (Afaan Oromo voice note fixture)
   let res = await call("POST", "/simulate", { actorId: "u-chaltu", type: "voice_note", fixtureId: "orm_mango" });
   let outbox = (await res.json()).outbox;
-  const listingId = outbox.map((m) => m.text).join(" ").match(/LST-\d{4}/)?.[0];
+  const listingId = draftIdFrom(outbox);
   assert.ok(listingId, "draft listing proposed");
 
   // 2) seller confirms -> published in three languages
@@ -113,6 +121,74 @@ test("core loop: voice note -> confirm -> reserve -> pay -> receipt -> delivery 
   const html = await res.text();
   assert.match(html, /Maango|Moos/);
   assert.match(html, /viewport/); // responsive meta present
+
+  // 10) deals API ranks the cheaper vendor on top with a localized reason
+  const dealsData = await (await call("GET", "/api/deals?lang=en")).json();
+  assert.ok(dealsData.deals.length >= 2, "deals available");
+  const mangoDeals = dealsData.deals.filter((d) => d.product === "mango");
+  assert.ok(mangoDeals.length >= 2, "two competing mango listings");
+  assert.match(mangoDeals[0].seller, /Kedir/); // 55 birr beats 65 birr
+  assert.ok(mangoDeals[0].reasons.some((r) => r.key === "reasonBelowMedian"));
+
+  // 11) trending reflects tracked views/orders
+  const trendingData = await (await call("GET", "/api/trending")).json();
+  assert.ok(trendingData.trending.some((r) => r.product === "mango" && r.orders >= 1));
+
+  // 12) search with product + max-price filter
+  const searchData = await (await call("GET", "/api/search?q=mango&maxprice=60")).json();
+  assert.ok(searchData.results.length >= 1);
+  assert.ok(searchData.results.every((r) => r.price <= 60));
+
+  // 13) price intelligence: seeded mango series trends up
+  const ph = await (await call("GET", "/api/price-history?market=ashewa&product=mango")).json();
+  assert.ok(ph.stats.n >= 5);
+  assert.equal(ph.stats.trend, "up");
+
+  // 14) analytics: token-gated; GMV reflects the paid order
+  res = await call("GET", "/api/analytics");
+  assert.equal(res.status, 401);
+  const an = await (await call("GET", "/api/analytics?t=demo-console")).json();
+  assert.ok(an.analytics.gmvBirr >= order.totalBirr);
+  assert.ok(an.analytics.topProducts.some(([p]) => p === "mango"));
+
+  // 15) Mini App storefront renders in guest mode
+  res = await call("GET", "/app");
+  assert.equal(res.status, 200);
+  const appHtml = await res.text();
+  assert.match(appHtml, /Mini App/);
+  assert.match(appHtml, /viewport/);
+
+  // 16) restock alerts: buyer subscribes, a confirmed listing fires the notification
+  res = await call("POST", "/api/alerts", { userId: "u-yusuf", product: "avocado", market: null });
+  assert.equal((await res.json()).ok, true);
+  res = await call("POST", "/simulate", { actorId: "u-chaltu", type: "voice_note", fixtureId: "som_avocado" });
+  outbox = (await res.json()).outbox;
+  const avoId = draftIdFrom(outbox);
+  assert.ok(avoId, "avocado draft proposed");
+  res = await call("POST", "/simulate", { actorId: "u-chaltu", type: "callback", data: "confirm:" + avoId });
+  outbox = (await res.json()).outbox;
+  assert.ok(outbox.some((m) => m.text.startsWith("🔔")), "restock alert fired to the buyer");
+
+  // 17) Chapa (local sandbox) flow completes a second order end-to-end
+  const banana = (await (await call("GET", "/api/listings?market=taiwan&product=banana")).json()).listings[0];
+  res = await call("POST", "/simulate", { actorId: "u-yusuf", type: "callback", data: "reserve:" + banana.id });
+  outbox = (await res.json()).outbox;
+  const orderId2 = outbox.map((m) => m.text).join(" ").match(/ORD-\d{4}/)?.[0];
+  res = await call("POST", "/simulate", { actorId: "u-yusuf", type: "callback", data: "pay_chapa:" + orderId2 });
+  outbox = (await res.json()).outbox;
+  const chapaRef = outbox.map((m) => m.text).join(" ").match(/pay\/(SV[A-Z0-9-]+)/)?.[1];
+  assert.ok(chapaRef, "chapa local session created: " + JSON.stringify(outbox));
+  const sig2 = createHmac("sha256", "dev-payment-secret").update(`chapa_local|${chapaRef}|success`).digest("hex");
+  res = await call("GET", `/payments/callback/chapa_local?ref=${chapaRef}&result=success&sig=${sig2}`);
+  assert.equal(res.status, 200);
+  assert.equal(state.orders[orderId2].status, "paid");
+  assert.equal(state.receipts[state.receiptsByOrder[orderId2]].method, "chapa_local");
+  res = await call("GET", `/payments/callback/chapa_local?ref=${chapaRef}&result=success&sig=deadbeef`);
+  assert.equal(res.status, 401);
+
+  // 18) ledger still verifies after all v1.1 activity
+  const ledger2 = await (await call("GET", "/api/ledger")).json();
+  assert.equal(ledger2.verify.ok, true);
 });
 
 test("voice without consent is refused (privacy gate)", async () => {

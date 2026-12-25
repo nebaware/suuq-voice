@@ -44,7 +44,11 @@ say("Vendor speaks", "Chaltu sends a voice note in Afaan Oromo: 'Mangoo kiloo 20
 let outbox = await simulate("u-chaltu", { type: "voice_note", fixtureId: "orm_mango" });
 console.log(outbox.map((m) => m.text).join("\n---\n"));
 
-const listingId = (outbox.map((m) => m.text).join(" ").match(/LST-\d{4}/) || [])[0];
+// the confirm button carries the draft id - parse it there, not from the text
+const draftIdFrom = (ob) =>
+  ob.flatMap((m) => (m.keyboard || []).flat()).map((b) => b.callback_data || "")
+    .find((d) => d.startsWith("confirm:"))?.split(":")[1];
+const listingId = draftIdFrom(outbox);
 if (!listingId) throw new Error("demo failed: no draft listing created");
 say("AI proposes the listing", "structured draft " + listingId + " with confidence and price-bounds check. NOTHING is published yet.");
 
@@ -92,4 +96,42 @@ say("Ledger verifies", "hash chain: " + JSON.stringify(ledger.verify));
 const bulletin = await (await call("GET", "/api/bulletin?market=ashewa&lang=orm")).json();
 say("Weekly price bulletin (SuuqPrice absorbed)", bulletin.bulletin.text);
 
+// ── v1.1: recommendations, alerts, Chapa, analytics ─────────────────────
+const dealsData = await (await call("GET", "/api/deals?lang=en")).json();
+say("Deals engine ranks the cheaper vendor first", dealsData.deals.slice(0, 3).map((d) => `${Math.round(d.score * 100)}% ${d.title} (${d.seller}) ${d.reasons.map((r) => r.key).join("/")}`).join("\n"));
+
+outbox = await simulate("u-yusuf", { type: "text", text: "/alert avocado ashewa" });
+say("Buyer sets a restock alert", outbox.map((m) => m.text).join("\n"));
+
+outbox = await simulate("u-chaltu", { type: "voice_note", fixtureId: "som_avocado" });
+const avoId = draftIdFrom(outbox);
+outbox = await simulate("u-chaltu", { type: "callback", data: "confirm:" + avoId });
+say("New avocado listing confirmed -> price point recorded, restock alert FIRES", outbox.map((m) => m.text).filter((tx) => tx.startsWith("🔔")).join("\n") + "\n(duplicate-listing warning and active-listing cap also guard this flow)");
+
+const ph = await (await call("GET", "/api/price-history?market=ashewa&product=mango")).json();
+say("Price intelligence", `mango@ashewa: ${ph.stats.n} points, min ${ph.stats.min} - max ${ph.stats.max}, 7d delta ${ph.stats.deltaPct}% (${ph.stats.trend})`);
+
+outbox = await simulate("u-yusuf", { type: "callback", data: "reserve:" + bananaListingId() });
+function bananaListingId() {
+  // find the seeded banana listing (Taiwan) for the Chapa flow
+  const b = Object.values(getState().listings).find((l) => l.productCode === "banana" && l.status === "active");
+  return b.id;
+}
+const orderId2 = (outbox.map((m) => m.text).join(" ").match(/ORD-\d{4}/) || [])[0];
+outbox = await simulate("u-yusuf", { type: "callback", data: "pay_chapa:" + orderId2 });
+const chapaRef = (outbox.map((m) => m.text).join(" ").match(/pay\/(SV[A-Z0-9-]+)/) || [])[1];
+say("Buyer pays with Chapa (local sandbox; real mode needs CHAPA_PRIVATE_KEY)", outbox.map((m) => m.text).join("\n"));
+await (async () => {
+  const { createHmac } = await import("node:crypto");
+  const mac = createHmac("sha256", "dev-payment-secret").update(`chapa_local|${chapaRef}|success`).digest("hex");
+  const res = await call("GET", `/payments/callback/chapa_local?ref=${chapaRef}&result=success&sig=${mac}`);
+  say("Chapa callback verified & fulfilled", "status " + res.status + " · receipt " + (getState().receiptsByOrder || {})[orderId2] + " (verify-before-fulfillment, idempotent)");
+})();
+
+const an = await (await call("GET", "/api/analytics?t=demo-console")).json();
+say("Operator analytics", `GMV ${an.analytics.gmvBirr} birr · orders ${an.analytics.ordersTotal} · receipts ${an.analytics.receiptCount} · avg rating ${an.analytics.avgRating} · top ${an.analytics.topProducts.map(([p, n]) => p + "×" + n).join(", ")}`);
+const trendingData = await (await call("GET", "/api/trending")).json();
+say("Trending (view/order counters feed recommendations)", trendingData.trending.slice(0, 4).map((r) => `${r.product}@${r.market} 👁${r.views} 🛒${r.orders}`).join(" · "));
+
 console.log("\nCore loop complete: voice note -> confirmed multilingual listing -> reserved -> paid (sandbox) -> receipt -> bundled delivery -> rated -> verifiable ledger.");
+console.log("v1.1 adds: deals & recommendations, restock alerts, price intelligence, Chapa sandbox flow, Mini App at /app, anti-abuse guards, analytics.");

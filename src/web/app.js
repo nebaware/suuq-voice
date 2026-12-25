@@ -10,9 +10,15 @@ import { handleUpdate, notifyUser, rateKeyboard } from "../channels/bot.js";
 import { transition } from "../services/orders.js";
 import { dispatchTrip, driverUpdate } from "../services/deliveries.js";
 import { createPaymentSession, verifyPaymentSignature, handleProviderCallback } from "../services/payments.js";
+import { handleChapaWebhook } from "../services/chapa.js";
 import { buildBulletin } from "../services/bulletin.js";
-import { queryListings, createDirect } from "../services/listings.js";
-import { landingPage, catalogPage, payPage, paymentResultPage } from "./pages.js";
+import { queryListings, createDirect, listingCard } from "../services/listings.js";
+import { deals, recommendForBuyer, trending, similar, buyAgain, setRestockAlert, trackView } from "../services/recommend.js";
+import { analytics, mystats, priceStats } from "../services/insights.js";
+import { validateInitData } from "../services/telegram-webapp.js";
+import { ensureUser } from "../services/users.js";
+import { productByAlias } from "../i18n/products.js";
+import { landingPage, catalogPage, payPage, paymentResultPage, miniAppPage } from "./pages.js";
 
 export function createApp() {
   const router = createRouter();
@@ -125,6 +131,133 @@ export function createApp() {
   router.add("GET", "/api/ledger", wrap(async ({ env }) => {
     const v = await verifyChain(env.state.ledger);
     return json({ ok: true, verify: v, entries: env.state.ledger.slice(-10) });
+  }));
+
+  // ── v1.1: recommendations, search, insights, alerts, Mini App ─────────
+  const scoredOut = (env, lang, scored) =>
+    scored.map(({ listing, score, reasons }) => ({
+      id: listing.id,
+      title: listingCard(listing, lang),
+      product: listing.productCode,
+      price: listing.unitPriceBirr,
+      unit: listing.unit,
+      market: listing.location,
+      seller: env.state.users[listing.sellerId] ? env.state.users[listing.sellerId].name : listing.sellerId,
+      remaining: listing.quantity - (listing.soldQty || 0),
+      score,
+      reasons,
+    }));
+
+  router.add("GET", "/api/deals", wrap(({ url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    return json({ ok: true, deals: scoredOut(env, lang, deals(env.state, { market: url.searchParams.get("market"), limit: 10 })) });
+  }));
+  router.add("GET", "/api/recommendations", wrap(({ url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    const buyerId = url.searchParams.get("buyer");
+    const scored = recommendForBuyer(env.state, {
+      buyerId,
+      market: url.searchParams.get("market"),
+      product: url.searchParams.get("product"),
+      limit: 10,
+    });
+    return json({ ok: true, recommendations: scoredOut(env, lang, scored) });
+  }));
+  router.add("GET", "/api/similar/:listing", wrap(({ params, url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    const list = similar(env.state, params.listing, 3).map((l) => ({ id: l.id, title: listingCard(l, lang), price: l.unitPriceBirr, market: l.location }));
+    return json({ ok: true, similar: list });
+  }));
+  router.add("GET", "/api/buy-again", wrap(({ url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    const buyerId = url.searchParams.get("buyer");
+    if (!buyerId || !env.state.users[buyerId]) return json({ ok: false, error: "unknown buyer" }, 400);
+    return json({ ok: true, buyAgain: buyAgain(env.state, buyerId, 5).map((l) => ({ id: l.id, title: listingCard(l, lang), price: l.unitPriceBirr })) });
+  }));
+  router.add("GET", "/api/trending", wrap(({ url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    return json({ ok: true, trending: trending(env.state, { market: url.searchParams.get("market"), limit: 8 }) });
+  }));
+  router.add("GET", "/api/search", wrap(({ url, env }) => {
+    const lang = url.searchParams.get("lang") || "am";
+    const q = (url.searchParams.get("q") || "").toLowerCase();
+    const maxPrice = parseFloat(url.searchParams.get("maxprice") || "");
+    const market = url.searchParams.get("market");
+    if (!q && !market && isNaN(maxPrice)) return json({ ok: false, error: "provide q, market or maxprice" }, 400);
+    const product = productByAlias(q);
+    let results = queryListings(env.state, { market, product: product ? product.code : null });
+    if (!product && q) {
+      results = results.filter((l) =>
+        Object.values(l.titles).some((tt) => tt.toLowerCase().includes(q)) ||
+        (env.state.users[l.sellerId] || {}).name?.toLowerCase().includes(q)
+      );
+    }
+    if (!isNaN(maxPrice)) results = results.filter((l) => l.unitPriceBirr <= maxPrice);
+    const scored = recommendForBuyer(env.state, { market, product: product ? product.code : null, limit: 10 })
+      .filter(({ listing }) => results.some((r) => r.id === listing.id));
+    const merged = results.map((l) => {
+      const s = scored.find((x) => x.listing.id === l.id);
+      return { listing: l, score: s ? s.score : 0, reasons: s ? s.reasons : [] };
+    });
+    return json({ ok: true, results: scoredOut(env, lang, merged).slice(0, 10) });
+  }));
+  router.add("GET", "/api/price-history", wrap(({ url, env }) => {
+    const market = url.searchParams.get("market") || "ashewa";
+    const product = url.searchParams.get("product");
+    if (!product) return json({ ok: false, error: "product required" }, 400);
+    return json({ ok: true, stats: priceStats(env.state, market, product) });
+  }));
+  router.add("GET", "/api/analytics", wrap(({ request, url, env }) => {
+    const token = request.headers.get("x-console-token") || url.searchParams.get("t") || "";
+    if (token !== (env.CONSOLE_TOKEN || "demo-console")) return json({ ok: false, error: "unauthorized" }, 401);
+    return json({ ok: true, analytics: analytics(env.state) });
+  }));
+  router.add("GET", "/api/mystats", wrap(({ url, env }) => {
+    const userId = url.searchParams.get("user");
+    if (!userId || !env.state.users[userId]) return json({ ok: false, error: "unknown user" }, 400);
+    return json({ ok: true, stats: mystats(env.state, userId) });
+  }));
+  router.add("POST", "/api/alerts", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const alert = setRestockAlert(env.state, { userId: body.userId, product: body.product, market: body.market || null });
+    await saveStore(env);
+    return json({ ok: true, alert });
+  }));
+  router.add("GET", "/api/alerts", wrap(({ url, env }) => {
+    const userId = url.searchParams.get("user");
+    const alerts = (env.state.alerts || []).filter((a) => (userId ? a.userId === userId : true));
+    return json({ ok: true, alerts });
+  }));
+
+  // Telegram Mini App storefront (+ initData validation for personalization)
+  router.add("GET", "/app", wrap(({ env }) => miniAppPage(env)));
+  router.add("POST", "/api/app/verify", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const check = await validateInitData(env, body.initData || "");
+    if (!check.ok) return json({ ok: false, guest: true, reason: check.reason });
+    const u = ensureUser(env.state, {
+      id: String(check.user.id),
+      handle: check.user.username ? "@" + check.user.username : null,
+      name: [check.user.first_name, check.user.last_name].filter(Boolean).join(" ") || null,
+    });
+    await saveStore(env);
+    return json({ ok: true, guest: false, user: { id: u.id, name: u.name, role: u.role, lang: u.lang } });
+  }));
+
+  // Chapa webhook (real mode): webhook body is a SIGNAL - we verify server-side first.
+  router.add("POST", "/payments/webhook/chapa", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const { order, receipt, idempotent } = await handleChapaWebhook(env.state, env, {
+      paymentReference: body.paymentReference || body.reference || null,
+      ref: body.ref || null,
+      result: body.result || null,
+    });
+    await saveStore(env);
+    if (order && receipt) {
+      await notifyUser(env, order.buyerId, t_paid(receipt.serial));
+      await notifyUser(env, order.sellerId, t_sold(order));
+    }
+    return json({ ok: true, idempotent, receipt: receipt ? receipt.serial : null });
   }));
 
   router.add("POST", "/api/console/action", wrap(async ({ request, env }) => {

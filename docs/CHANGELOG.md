@@ -1,0 +1,58 @@
+# Changelog
+
+## 1.1.0 — "Complete the project" release (Dec 2026)
+
+Upgrades the hackathon MVP to a fully running system. Zero runtime dependencies kept;
+36 tests, 21-step offline demo.
+
+### Added
+- **Recommendation engine** (`src/services/recommend.js`): transparent scoring (price vs
+  market median / seller rating / freshness / stock / zone) with localized reasons;
+  bot commands `/foryou`, `/deals`, `/again`, catalog buttons 🔥 Deals / 🎯 For you;
+  similar-listing suggestions; APIs `/api/deals`, `/api/recommendations`,
+  `/api/similar/:id`, `/api/buy-again`.
+- **Trending + restock alerts**: view/order counters per market:product (`/api/trending`,
+  `/trending`); buyers subscribe via `/alert mango ashewa` and get notified when a matching
+  listing is confirmed (seller never triggers their own alert).
+- **Price intelligence** (`src/services/insights.js`): price history per market:product
+  (recorded at listing publish and on trades), 7-day trend detection shown in the listing
+  confirmation and bulletin; `/api/price-history`.
+- **Analytics & stats**: operator analytics (`/api/analytics`, token-gated; `/analytics`
+  command for admins/agents) — GMV, funnel, top products, AI-provenance share; personal
+  stats (`/mystats`, `/api/mystats`).
+- **Chapa payment adapter** (`src/services/chapa.js`): Chapa API v2 (verified against
+  docs.chapa.global Dec 2026) — hosted checkout with birr-to-cents amounts, unique
+  merchant_reference ≤20 chars, Idempotency-Key, mandatory server-side verification before
+  fulfillment; without a key it runs an offline `chapa_local` sandbox (HMAC-signed
+  callback) so demos never break. `POST /payments/webhook/chapa` for real webhooks
+  (verify-then-fulfill).
+- **Telegram Mini App storefront** (`/app`): works standalone (guest) and inside Telegram;
+  `initData` validated server-side via HMAC-SHA256 keyed with "WebAppData" + auth_date
+  freshness (replay guard) before personalization; tabs for Catalog / Deals / Trending /
+  For you.
+- **Anti-abuse guardrails** (`src/services/guard.js`): per-user fixed-window rate limits
+  (durable across isolates), active-listing cap (8/seller), duplicate-listing warning.
+- **Search**: `/find mango ashewa` + `/api/search` with product, market and max-price
+  filters.
+- New i18n strings for every feature in en/am/orm/som (completeness test extended
+  automatically); second seeded vendor (Kedir) so recommendations have real competitive
+  signal; price-history and metrics seed data.
+
+### Changed
+- Order payment keyboard now offers telebirr, Chapa and cash.
+- Catalog bot message tracks views and shows deals/foryou/trending buttons.
+- Store schema migrated in place (v1.0 snapshots keep working: priceHistory, alerts,
+  ratelimit, metrics defaults filled on load).
+- Listing confirmation now records the price point and shows the 7-day trend.
+
+### Tests
+36 tests: extraction (7), orders (4), receipts/ledger (5), recommendations (6),
+insights (3), guard (4), Chapa (4), core-loop integration incl. all v1.1 APIs (2) and
+i18n completeness (1). CI runs tests + demo.
+
+## 1.0.0 — Hackathon MVP (Dec 2026)
+
+Voice note → AI extraction → one-tap confirmation → multilingual listing; reservation
+locks; telebirr sandbox + cash; digital receipts; pooled bajaj delivery; agent mode;
+ratings; hash-chained ledger; operator console; weekly price bulletin; stateless store
+(KV/disk snapshot); Cloudflare Workers + Node dual adapters; zero dependencies.

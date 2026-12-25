@@ -13,19 +13,24 @@ The concept mapping is in [docs/SERVERLESS_EDGE.md](docs/SERVERLESS_EDGE.md).
 ## Quickstart (no dependencies, no cloud account needed)
 
 ```bash
-npm start        # serve http://localhost:3000 (catalog, console, APIs)
-npm run demo     # 13-step end-to-end core loop, printed (works offline)
-npm test         # 19 tests: extraction, state machine, receipts, full loop, i18n
+npm start        # serve http://localhost:3000 (storefront, catalog, console, APIs)
+npm run demo     # 21-step end-to-end run incl. deals, alerts, Chapa, analytics (offline)
+npm test         # 36 tests: extraction, state machine, receipts, recommendations,
+                 #            insights, guards, Chapa, full loop, i18n
 ```
 
 | Surface | URL |
 |---|---|
 | Landing page | `http://localhost:3000/` |
+| Storefront Mini App (Telegram WebApp + guest mode) | `/app` |
 | Catalog (edge-cacheable, 4 languages) | `/catalog?lang=som&market=taiwan` |
 | Operator console | `/console?t=demo-console` |
 | Health / stats | `/api/health`, `/api/stats` |
+| Deals / recommendations / trending / search | `/api/deals`, `/api/recommendations?buyer=`, `/api/trending`, `/api/search?q=mango` |
+| Price intelligence / analytics / personal stats | `/api/price-history`, `/api/analytics?t=`, `/api/mystats?user=` |
+| Restock alerts | `POST /api/alerts {userId, product, market}` |
 | Demo simulator (the real handler) | `POST /simulate {actorId, type, payload}` |
-| Mock telebirr checkout | created per order, e.g. `/pay/TBX-0001` |
+| Checkouts | `/pay/TBX-0001` (telebirr sandbox), `/pay/SVP-0001` (Chapa local sandbox) |
 
 ## Architecture
 
@@ -50,11 +55,17 @@ npm test         # 19 tests: extraction, state machine, receipts, full loop, i18
   in-isolate memory is a cache only.
 * **Human-in-the-loop AI**: nothing publishes without the seller's confirmation; schema-
   validated extraction; price bounds from the market dictionary; provenance on every listing.
-* **Payments**: session-based adapters (`telebirr_mock` with HMAC-signed callbacks, `cash`);
-  the platform never holds funds (NBE bright line); callbacks are idempotent; receipts are
+* **Payments**: session-based adapters — `telebirr_mock` (HMAC-signed callbacks), **Chapa**
+  (Ethiopian gateway, API v2: hosted checkout in birr-cents, mandatory server-side
+  verification before fulfillment, idempotency keys; runs in `chapa_local` sandbox mode
+  without a key), and `cash`; the platform never holds funds (NBE bright line); receipts are
   issued **after** the order state is persisted (save-first rule).
 * **Trust**: hash-chained, append-only ledger (`src/core/ledger.js`), serialised receipts,
   two-sided ratings, audit log on every state change.
+* **Recommendations & intelligence** (v1.1): transparent scoring engine (price vs market
+  median 45%, seller rating 25%, freshness 15%, stock 10%, zone 5%) with human-readable
+  reasons; trending counters; restock alerts; price-history trends feeding the bulletin;
+  anti-abuse guardrails (per-user rate limits, active-listing cap, duplicate detection).
 
 ## Feature checklist (hackathon MVP scope, SDLC blueprint Tables 13/34)
 
@@ -69,6 +80,13 @@ npm test         # 19 tests: extraction, state machine, receipts, full loop, i18
 | V7 | Ratings + seller trade ledger (hash-chained) | `src/services/ratings.js`, `src/core/ledger.js` |
 | V8 | Operator console + weekly multilingual price bulletin (cron) | `src/web/app.js`, `src/services/bulletin.js` |
 | V9 | Offline demo mode, fixtures, simulator, fallbacks | `src/core/seed.js`, `/simulate`, `docs/DEMO.md` |
+| R1 | Recommendation engine: /foryou, /deals, /again, similar, transparent reasons | `src/services/recommend.js` |
+| R2 | Trending counters + restock alerts (triggered on listing confirmation) | `src/services/recommend.js`, `bot.js` |
+| R3 | Price intelligence: history, 7-day trends in the bulletin, market analytics | `src/services/insights.js` |
+| R4 | Telegram Mini App storefront with initData validation (HMAC, replay-guarded) | `src/web/pages.js`, `src/services/telegram-webapp.js` |
+| R5 | Chapa payment adapter (API v2 verified Dec 2026) + local sandbox mode | `src/services/chapa.js` |
+| R6 | Anti-abuse: per-user rate limits, listing cap (8), duplicate-listing warning | `src/services/guard.js` |
+| R7 | Buyer/seller stats + operator analytics API | `src/services/insights.js`, `bot.js` (/mystats, /analytics) |
 
 ## Configuration
 
@@ -77,7 +95,9 @@ npm test         # 19 tests: extraction, state machine, receipts, full loop, i18
 | `TELEGRAM_BOT_TOKEN` | live bot sending | unset → dry-run/outbox mode |
 | `TELEGRAM_WEBHOOK_SECRET` | webhook secret-token check | unset → open (dev) |
 | `GEMINI_API_KEY` | live speech-to-text + LLM extraction | unset → offline rules provider |
+| `GEMINI_MODEL` | Gemini model for transcription/extraction | `gemini-2.0-flash` |
 | `AI_PROVIDER` | `rules` (deterministic, offline) or `gemini` | `rules` |
+| `CHAPA_PRIVATE_KEY` | Chapa (Ethiopia) hosted checkout - real mode | unset → `chapa_local` sandbox |
 | `PAYMENT_WEBHOOK_SECRET` | HMAC secret for provider callbacks | `dev-payment-secret` |
 | `CONSOLE_TOKEN` | operator console token | `demo-console` |
 | `DEMO_MODE` | enables `/simulate` | `1` (set `0` in production) |

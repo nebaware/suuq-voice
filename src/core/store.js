@@ -21,8 +21,20 @@ const emptyState = () => ({
   ledger: [],         // hash-chained entries (src/core/ledger.js)
   audit: [],          // {ts, actorId, onBehalfOf, action, detail}
   bulletin: {},       // marketId -> last generated bulletin
+  priceHistory: {},   // "market:product" -> [{ts, p, k}] (price intelligence)
+  alerts: [],         // restock alerts {userId, product, market, ts}
+  ratelimit: {},      // userId -> {windowStart, count}
+  metrics: { views: {}, orders: {} }, // recommendation-engine counters
   seq: {},            // per-prefix counters
 });
+
+// Older snapshots (pre-v1.1) may lack the new collections - fill defaults in place.
+function migrateState(state) {
+  for (const [key, value] of Object.entries(emptyState())) {
+    if (state[key] === undefined) state[key] = value;
+  }
+  return state;
+}
 
 export function getState() {
   return MEM.state;
@@ -51,7 +63,7 @@ export async function initStore(env) {
       console.error("disk snapshot load failed:", err);
     }
   }
-  MEM.state = state || emptyState();
+  MEM.state = migrateState(state || emptyState());
   MEM.loaded = true;
   await saveStore(env);
   return MEM.state;
