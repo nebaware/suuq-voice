@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.1 — deployment-ready release (Dec 2026)
+
+Makes the running system deployable as a business, not just a demo:
+
+- **Dockerfile + .dockerignore**: production container (node:20-alpine, healthcheck,
+  `.data` volume for the durable snapshot — state outlives the container like KV outlives
+  the isolate).
+- **`.env.example`**: every variable documented (Telegram, Gemini, Chapa, secrets, demo
+  switches); all optional — no keys still runs the full offline system.
+- **Zero-dependency `.env` loader** in the Node adapter (real environment variables always
+  win over the file).
+- **Node adapter env pass-through** completed: `GEMINI_MODEL`, `CHAPA_PRIVATE_KEY` now
+  reach the handler (the Cloudflare adapter already passes everything through).
+- **`docs/DEPLOYMENT.md`**: local run, Telegram go-live (BotFather + setWebhook with
+  secret_token), Cloudflare Workers step-by-step (KV, secrets, cron, D1 path, costs),
+  VPS via Docker + Caddy TLS or systemd, honest payments sandbox-vs-real table
+  (cash real today / Chapa real with key / telebirr requires Ethio Telecom developer
+  agreement), and the business go-live checklist.
+
 ## 1.1.0 — "Complete the project" release (Dec 2026)
 
 Upgrades the hackathon MVP to a fully running system. Zero runtime dependencies kept;

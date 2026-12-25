@@ -19,6 +19,13 @@ npm test         # 36 tests: extraction, state machine, receipts, recommendation
                  #            insights, guards, Chapa, full loop, i18n
 ```
 
+Optional: `cp .env.example .env` and add keys (Telegram bot, Gemini, Chapa) — every key is
+optional; with none, the system runs fully offline (rules AI + payment sandboxes).
+
+**Deployment:** the complete runbook — Telegram go-live, Cloudflare Workers (edge path),
+VPS via Docker/systemd, payments sandbox-vs-real table, and the business go-live checklist —
+is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
 | Surface | URL |
 |---|---|
 | Landing page | `http://localhost:3000/` |

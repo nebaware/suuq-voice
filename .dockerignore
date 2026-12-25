@@ -1,0 +1,11 @@
+.git
+.data
+.env
+docs
+scripts
+test
+.github
+Dockerfile
+.dockerignore
+wrangler.toml
+schema.sql

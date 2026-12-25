@@ -3,8 +3,24 @@
 // from node:http. Proves the anti-vendor-lock-in claim: one codebase, two runtimes.
 
 import http from "node:http";
+import fs from "node:fs";
 import { createApp } from "../web/app.js";
 import { initStore } from "../core/store.js";
+
+// Tiny zero-dependency .env loader: reads ./.env (KEY=VALUE lines) and fills any
+// variable the real environment did not already set. Real env vars always win,
+// so container/orchestrator secrets override the file.
+try {
+  const raw = fs.readFileSync(new URL("../../.env", import.meta.url), "utf-8");
+  for (const line of raw.split("\n")) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && process.env[m[1]] === undefined) {
+      process.env[m[1]] = m[2].trim().replace(/^["']|["']$/g, "");
+    }
+  }
+} catch {
+  /* no .env file - fine (CI, Docker env-file, wrangler secrets, systemd Environment=) */
+}
 
 const router = createApp();
 
@@ -15,6 +31,8 @@ const env = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
   TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.0-flash",
+  CHAPA_PRIVATE_KEY: process.env.CHAPA_PRIVATE_KEY,
   PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET,
   CONSOLE_TOKEN: process.env.CONSOLE_TOKEN || "demo-console",
   BASE_URL: process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
