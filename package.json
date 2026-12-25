@@ -1,0 +1,18 @@
+{
+  "name": "suuq-voice",
+  "version": "1.0.0",
+  "description": "Voice-first AI marketplace for informal traders - serverless & edge computing final project (DDU Hackathon 2026)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/adapters/node.js",
+    "dev": "node src/adapters/node.js",
+    "demo": "node scripts/demo.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test test/extraction.test.js test/orders.test.js test/receipts.test.js test/loop.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

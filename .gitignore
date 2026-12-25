@@ -1,0 +1,17 @@
+# Secrets - NEVER commit real tokens
+.env
+.dev.vars
+*.pem
+
+# Runtime data & caches
+.data/
+.wrangler/
+node_modules/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
