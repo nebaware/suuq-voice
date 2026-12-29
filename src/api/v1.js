@@ -183,7 +183,7 @@ export function mountApiV1(router, wrap) {
       return json({
         ok: true,
         orders: orders.map((o) => orderCard(env.state, o, { lang: user.lang })),
-        payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: (env.BASE_URL || "") + "/pay/" + session.ref },
+        payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: "/pay/" + session.ref },
       }, 201);
     }
     const order = orders[0];
@@ -194,10 +194,10 @@ export function mountApiV1(router, wrap) {
     }
     if (method === "chapa_local") {
       const session = await createChapaSession(env.state, env, { orderId: order.id });
-      return json({ ok: true, orders: [orderCard(env.state, order, { lang: user.lang })], payment: { provider: "chapa_local", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: session.checkoutUrl || (env.BASE_URL || "") + "/pay/" + session.ref } }, 201);
+      return json({ ok: true, orders: [orderCard(env.state, order, { lang: user.lang })], payment: { provider: "chapa_local", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: session.checkoutUrl || "/pay/" + session.ref } }, 201);
     }
     const session = createPaymentSession(env.state, { orderId: order.id, provider: "telebirr_mock" });
-    return json({ ok: true, orders: [orderCard(env.state, order, { lang: user.lang })], payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: (env.BASE_URL || "") + "/pay/" + session.ref } }, 201);
+    return json({ ok: true, orders: [orderCard(env.state, order, { lang: user.lang })], payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: "/pay/" + session.ref } }, 201);
   }));
   router.add("GET", "/api/v1/orders", h(async ({ request, env, url }) => {
     const user = await me(env.state, env, request, url);
@@ -231,10 +231,10 @@ export function mountApiV1(router, wrap) {
     }
     if (method === "chapa_local") {
       const session = await createChapaSession(env.state, env, { orderId: o.id });
-      return json({ ok: true, payment: { provider: "chapa_local", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: session.checkoutUrl || (env.BASE_URL || "") + "/pay/" + session.ref } });
+      return json({ ok: true, payment: { provider: "chapa_local", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: session.checkoutUrl || "/pay/" + session.ref } });
     }
     const session = createPaymentSession(env.state, { orderId: o.id, provider: "telebirr_mock" });
-    return json({ ok: true, payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: (env.BASE_URL || "") + "/pay/" + session.ref } });
+    return json({ ok: true, payment: { provider: "telebirr_mock", ref: session.ref, amountBirr: session.amountBirr, checkoutUrl: "/pay/" + session.ref } });
   }));
   router.add("POST", "/api/v1/orders/:id/cancel", h(async ({ request, env, url, params }) => {
     const user = await me(env.state, env, request, url);

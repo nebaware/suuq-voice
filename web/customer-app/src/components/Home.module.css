@@ -1,0 +1,29 @@
+.hero {
+  background: linear-gradient(135deg, #1e1b4b 0%, #7c3aec 78%, #9b6ef3 100%);
+  color: #fff; border-radius: 18px; padding: 38px 24px;
+}
+.heroTitle { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 0 0 8px; }
+.heroSub { max-width: 620px; margin: 0 0 18px; opacity: 0.92; font-size: 0.98rem; }
+.heroCtas { display: flex; gap: 10px; flex-wrap: wrap; }
+.heroCtas .btnSecondary { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.trustStrip {
+  display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 10px 16px; margin: 16px 0 4px;
+  color: var(--purple-deep); font-weight: 600; font-size: 0.86rem;
+}
+.catRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.catTile {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.82rem;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.catTile:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.catTile strong { color: var(--text); text-align: center; }
+.catCount { color: var(--muted); font-size: 0.72rem; }
+.trendRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.trendChip {
+  background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
+  font-size: 0.85rem; color: var(--text); box-shadow: var(--shadow);
+}
+.trendChip:hover { border-color: var(--purple); color: var(--purple-deep); }

@@ -1,0 +1,17 @@
+.list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.meta { color: var(--muted); font-size: 0.85rem; }
+.lock { color: #b45309; font-size: 0.85rem; margin: 8px 0 0; }
+.receiptRow { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-weight: 700; letter-spacing: 0.4px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.receiptText {
+  background: #f7f5fc; border: 1px dashed var(--line); border-radius: 10px;
+  padding: 12px; font-size: 0.82rem; white-space: pre-wrap; font-family: inherit;
+}
+.stars { display: flex; gap: 4px; margin-bottom: 10px; }
+.stars button { background: none; border: none; font-size: 1.6rem; padding: 0 2px; }
+.starOn { color: #f59e0b; }
+.starOff { color: #d5d1e4; }
+.payOpts { display: flex; flex-direction: column; gap: 8px; }
+.payOpt { display: flex; gap: 8px; align-items: center; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; }
+.payOptOn { border-color: var(--purple); background: #f7f3ff; }

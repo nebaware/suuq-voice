@@ -4,6 +4,8 @@
 
 import http from "node:http";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createApp } from "../web/app.js";
 import { initStore } from "../core/store.js";
 
@@ -41,6 +43,58 @@ const env = {
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 
+// ── customer storefront static serving (Node runtime) ─────────────────────
+// The built React storefront (web/customer-app/dist) is served from this process:
+// same origin as the API, relative URLs only. Assets are content-hashed by Vite;
+// unknown storefront paths fall back to index.html (SPA routing). Everything that
+// is not a storefront path goes to the SAME stateless handler as before, so
+// /api/*, /pay/*, /console, /catalog, the Telegram webhook, etc. are untouched.
+// On Cloudflare Workers the equivalent is the Workers Static Assets binding
+// (see docs/DEPLOYMENT.md) - the handler itself stays identical.
+const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "customer-app", "dist");
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".ico": "image/x-icon",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+};
+const SPA_PREFIXES = ["/", "/assets/", "/favicon.svg", "/manifest.webmanifest", "/browse", "/product/", "/store/", "/cart", "/checkout", "/orders", "/login", "/register", "/profile"];
+
+function tryServeStatic(urlPath) {
+  if (!SPA_PREFIXES.some((p) => urlPath === p || (p !== "/" && urlPath.startsWith(p)))) return null;
+  const candidate = path.normalize(path.join(DIST, urlPath === "/" ? "index.html" : urlPath));
+  if (candidate.startsWith(DIST) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+    return candidate;
+  }
+  const index = path.join(DIST, "index.html");
+  return fs.existsSync(index) ? index : null;
+}
+
+function serveStatic(res, filePath, method) {
+  const ext = path.extname(filePath).toLowerCase();
+  const type = MIME[ext] || "application/octet-stream";
+  const cache = filePath.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
+  if (method === "HEAD") {
+    res.writeHead(200, { "content-type": type, "cache-control": cache });
+    return res.end();
+  }
+  fs.readFile(filePath, (err, buf) => {
+    if (err) {
+      res.writeHead(404, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ ok: false, error: "not found" }));
+    }
+    res.writeHead(200, { "content-type": type, "cache-control": cache });
+    res.end(buf);
+  });
+}
+
 function nodeRequestToWebRequest(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -68,6 +122,12 @@ async function main() {
   await initStore(env);
   const server = http.createServer(async (req, res) => {
     try {
+      // storefront first (static + SPA fallback); everything else: the handler
+      if ((req.method === "GET" || req.method === "HEAD") && fs.existsSync(DIST)) {
+        const urlPath = (req.url || "/").split("?")[0];
+        const staticPath = tryServeStatic(urlPath);
+        if (staticPath) return serveStatic(res, staticPath, req.method);
+      }
       const request = await nodeRequestToWebRequest(req);
       const response = await router.handle(request, env);
       const buf = Buffer.from(await response.arrayBuffer());
@@ -81,6 +141,7 @@ async function main() {
   });
   server.listen(PORT, () => {
     console.log("Suuq Voice running:  http://localhost:" + PORT);
+    console.log("  storefront /            (web/customer-app/dist - customer web app)");
     console.log("  catalog   /catalog");
     console.log("  console   /console?t=" + env.CONSOLE_TOKEN);
     console.log("  simulate  POST /simulate  (DEMO_MODE=1)");

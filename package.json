@@ -1,6 +1,6 @@
 {
   "name": "suuq-voice",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Voice-first AI marketplace for informal traders - serverless & edge computing final project (DDU Hackathon 2026). Bot + USSD + SMS + web dashboards API + edge kiosk sync.",
   "type": "module",
   "private": true,

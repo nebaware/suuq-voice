@@ -14,8 +14,16 @@ The concept mapping is in [docs/SERVERLESS_EDGE.md](docs/SERVERLESS_EDGE.md).
 contract) with phone+password accounts and RBAC, smart multilingual search, seller
 analytics, trust badges & scores, price suggestions, a grounded AI product assistant,
 dispute resolution, **USSD + SMS channels for feature phones**, and **offline-first edge
-kiosk inventory sync**. The web UIs themselves are built by teammates from
-[docs/TEAMMATE_PROMPTS/](docs/TEAMMATE_PROMPTS/).
+kiosk inventory sync**.
+
+**v2.1** ships the customer web storefront itself: `web/customer-app/` (React 18 + Vite,
+CSS Modules, four-language UI dictionary en/am/orm/som) — home with live categories &
+deals, faceted catalog, product detail with price-history sparkline and seller trust,
+cart → checkout (telebirr sandbox / Chapa / cash; multi-item = one bundle payment),
+orders with the state-machine timeline + receipts, grounded assistant chat, honest
+beta voice search, auth and profile. The Node adapter serves the built app at `/`
+(same origin as the API); the v1 landing page lives at `/about`. Built per
+[docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md).
 
 ## Quickstart (no dependencies, no cloud account needed)
 
@@ -39,7 +47,8 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 | Surface | URL |
 |---|---|
-| Landing page | `http://localhost:3000/` |
+| **Customer web storefront (v2.1)** | `http://localhost:3000/` (build first: `cd web/customer-app && npm install && npm run build`) |
+| Landing page (v1 project card) | `/about` |
 | Storefront Mini App (Telegram WebApp + guest mode) | `/app` |
 | Catalog (edge-cacheable, 4 languages) | `/catalog?lang=som&market=taiwan` |
 | Operator console | `/console?t=demo-console` |

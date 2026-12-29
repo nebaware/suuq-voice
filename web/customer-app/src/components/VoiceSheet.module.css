@@ -1,0 +1,15 @@
+.card { max-width: 480px; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.head strong { color: var(--purple-deep); font-size: 1.02rem; }
+.closeBtn { background: none; border: none; font-size: 1rem; color: var(--muted); }
+.beta { color: var(--muted); font-size: 0.82rem; margin: 0 0 12px; }
+.micRow { display: flex; justify-content: center; margin-bottom: 8px; }
+.micErr { color: var(--muted); font-size: 0.78rem; text-align: center; }
+.divider { height: 1px; background: var(--line); margin: 12px 0; }
+.result { margin-top: 14px; background: #faf8ff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.answer { margin: 0 0 8px; font-size: 0.92rem; white-space: pre-wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  background: #f1ecfd; color: var(--purple-deep); border-radius: 999px;
+  padding: 4px 12px; font-size: 0.78rem; font-weight: 700;
+}

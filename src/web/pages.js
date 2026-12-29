@@ -6,6 +6,7 @@ import { queryListings, remainingQty, listingCard } from "../services/listings.j
 import { sellerAverageRating } from "../services/users.js";
 import { MARKETS } from "../i18n/products.js";
 import { sellerDashboard, smartSearch, trustProfile } from "../services/phase1.js";
+import { signPaymentCallback } from "../services/payments.js";
 
 const STYLE = `
   :root { --ink:#1A2330; --accent:#D4875A; --line:#DDD0C8; --surface:#F8F0EB; }
@@ -191,10 +192,12 @@ export function catalogPage(env, { lang = "am", market = null } = {}) {
   `, 30);
 }
 
-export function payPage(env, session) {
+export async function payPage(env, session) {
   const order = env.state.orders[session.orderId];
   const isChapa = String(session.provider).startsWith("chapa");
   const title = isChapa ? "Chapa sandbox checkout" : "telebirr sandbox checkout";
+  // embed the same HMAC the provider would send, so the sandbox button completes
+  const sig = await signPaymentCallback(env, { provider: session.provider, ref: session.ref, result: "success" });
   return page(title, `
     <h1>${isChapa ? "Chapa" : "telebirr"} <span class="badge">SANDBOX</span></h1>
     <p class="tag">This is a <b>simulation</b> of the ${isChapa ? "Chapa hosted checkout" : "telebirr checkout"} for the hackathon demo. No real money moves.
@@ -211,6 +214,7 @@ export function payPage(env, session) {
     <form method="GET" action="/payments/callback/${session.provider}">
       <input type="hidden" name="ref" value="${session.ref}">
       <input type="hidden" name="result" value="success">
+      <input type="hidden" name="sig" value="${sig}">
       <button class="btn" type="submit">✅ Approve payment (sandbox)</button>
     </form>
   `);
@@ -271,5 +275,6 @@ export function paymentResultPage(env, { ref, paid, orderId, serial }) {
     <h1>${paid ? "✅ Payment confirmed" : "⚠️ Payment failed"}</h1>
     ${paid ? `<p>Receipt <b>${serial || "-"}</b> was issued to both chats. No screenshots needed.</p>` : "<p>The payment was not completed. The reservation lock is still active.</p>"}
     <p class="muted">reference ${ref} · order ${orderId || "-"}</p>
+    <p><a href="/">↩ Back to the store</a></p>
   `);
 }

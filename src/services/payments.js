@@ -42,6 +42,22 @@ export function createPaymentSession(state, { orderId = null, orderIds = null, p
 
 // Verifies the HMAC-SHA256 signature of a provider callback.
 // Signature = hex(HMAC_SHA256(secret, `${provider}|${ref}|${result}`))
+// Signs the callback URL the same way the provider would (sandbox flow): the
+// /pay/:ref page embeds this signature so the demo "Approve payment" button
+// actually completes - the HMAC guard stays on for every external callback.
+export async function signPaymentCallback(env, { provider, ref, result }) {
+  const secret = env.PAYMENT_WEBHOOK_SECRET || "dev-payment-secret";
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${provider}|${ref}|${result}`));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function verifyPaymentSignature(env, { provider, ref, result, signature }) {
   const secret = env.PAYMENT_WEBHOOK_SECRET || "dev-payment-secret"; // set a real secret in production
   const key = await crypto.subtle.importKey(

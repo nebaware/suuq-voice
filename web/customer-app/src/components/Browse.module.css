@@ -1,0 +1,17 @@
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.headRow h1 { margin: 0; font-size: 1.2rem; }
+.count { color: var(--muted); font-weight: 500; font-size: 0.9rem; }
+.layout { display: flex; gap: 18px; align-items: flex-start; }
+.filtersCol { width: 240px; flex-shrink: 0; }
+.filters {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px; position: sticky; top: 76px;
+}
+.filterHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 20px; }
+@media (max-width: 760px) {
+  .layout { flex-direction: column; }
+  .filtersCol { width: 100%; display: none; }
+  .filtersOpen { display: block; }
+  .filters { position: static; }
+}

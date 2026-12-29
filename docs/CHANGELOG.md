@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.1.0 — Customer web storefront (Dec 2026)
+
+**New: `web/customer-app/` — the customer-facing React storefront**, built from the team's
+"Mesrak Market" purple mockups per `docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md`, wired to
+the real `/api/v1` (zero mock data):
+
+- Screens: home (live category tiles, deals, trending, trust strip), faceted catalog with
+  filters + paging, product detail (price-history sparkline, seller trust + badges +
+  reviews, similar, qty stepper, restock alert), seller profile, client-side cart,
+  checkout (telebirr sandbox / Chapa / cash on pickup; multi-item carts pay as ONE bundle
+  payment), orders (state-machine timeline, receipt modal with localized `receiptText`,
+  pay-now / cancel / dispute / rate), login + register (buyer/seller), profile
+  (name / language / market + restock alerts), grounded assistant chat with source chips,
+  and the honest "voice search (beta)" sheet (typed fallback feeds the SAME assistant
+  pipeline as Telegram).
+- **Four languages end to end**: full UI dictionary (`src/i18n.js`) in `en/am/orm/som`;
+  `?lang=` carried in URLs and API calls; money formatted client-side (`1,250 ብር` / `1,250
+  ETB`); token in `localStorage.sv_token`; guest browsing, login-gated checkout.
+- Node adapter now serves the built app at `/` (same origin, relative URLs only; SPA
+  fallback for storefront routes, every API/channel route untouched); v1 landing moved to
+  `/about`.
+
+**Backend fixes found while integrating (all additive, 77/77 tests green):**
+
+- `payPage` sandbox button now embeds the HMAC signature
+  (`signPaymentCallback`) — previously every sandbox "Approve payment" click failed
+  signature verification (401) because the rendered form never carried a `sig`.
+- Checkout URLs are relative (`/pay/<ref>`), so payment redirects work on any host
+  (localhost, edge, preview) instead of a hardcoded BASE_URL.
+- `/api/deals` (and other scored listings) now include `category` for correct icons.
+- Assistant intents are multilingual: budget ("ከ100 ብር በታች" / "birr 100 gadii" /
+  "ka yar 100 birr"), cheap-price and trusted-seller keywords in am/orm/som added —
+  the suggested chips in every language now resolve to grounded answers.
+- `paymentResultPage` links back to the store.
+
 ## 2.0.0 — Multi-channel platform & team integration layer (Dec 2026)
 
 **New channels:** USSD menu engine (en/am, Africa's Talking format, `POST /api/ussd`,

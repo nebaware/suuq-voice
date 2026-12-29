@@ -66,7 +66,7 @@ export function ask(state, { question, lang = "en" }) {
 
   // ── availability / price / cheapest ─────────────────────────────────────
   const product = findProduct(q);
-  if (product && /(available|price|cheap|cost|how much|quantity|left|gatii|qeeybit|qiimo|ዋጋ|ስንት|jira|haysta)/i.test(ql + " " + q)) {
+  if (product && /(available|price|cheap|cost|how much|quantity|left|gatii|qeeybit|qiimo|ዋጋ|ስንት|jira|haysta|ርካሽ|jaban|xiqqaa)/i.test(ql + " " + q)) {
     const market = Object.keys(MARKETS).find((m) => ql.includes(m));
     const rows = cheapest(state, product.code, market || null);
     if (!rows.length) {
@@ -80,9 +80,13 @@ export function ask(state, { question, lang = "en" }) {
     return { ok: true, intent: "price", text: lines(lang, facts, rows.slice(0, 3).map((x) => x.l.id)), sources: rows.slice(0, 3).map((x) => x.l.id) };
   }
 
-  // ── budget: "what can I get for 100 birr" ───────────────────────────────
-  const budget = ql.match(/(?:under|below|less than|for|within|budget of)\s*(?:birr\s*)?(\d{2,6})/) || ql.match(/(\d{2,6})\s*birr/);
-  if (budget && /(under|below|less|budget|within|get|buy|afford)/i.test(ql)) {
+  // ── budget: "what can I get for 100 birr" (en / am ከ100 ብር በታች / orm birr 100 gadii / som ka yar 100 birr) ──
+  const budget =
+    ql.match(/(?:under|below|less than|for|within|budget of)\s*(?:birr\s*)?(\d{2,6})/) ||
+    ql.match(/(\d{2,6})\s*(?:birr|ብር)/) ||
+    ql.match(/(?:birr|ብር)\s*(\d{2,6})/) ||
+    ql.match(/ka\s*yar\s*(\d{2,6})/);
+  if (budget && /(under|below|less|budget|within|get|buy|afford|በታች|gadii|ka.?yar|አገኘ|እጠይቃለሁ)/i.test(ql)) {
     const max = parseInt(budget[1], 10);
     const fits = queryListings(state, {}).filter((l) => l.unitPriceBirr <= max && remainingQty(l) > 0)
       .sort((a, b) => a.unitPriceBirr - b.unitPriceBirr).slice(0, 5);
@@ -120,7 +124,7 @@ export function ask(state, { question, lang = "en" }) {
   }
 
   // ── seller trust ────────────────────────────────────────────────────────
-  if (/(seller|vendor|trust|reliable|rating|best shop|who is good)/i.test(ql)) {
+  if (/(seller|vendor|trust|reliable|rating|best shop|who is good|ሻጭ|የሚታመን|amanamaa|kalsoonida|gurgessaa)/i.test(ql)) {
     const named = findSeller(state, q);
     if (named) {
       const rating = sellerAverageRating(state, named.id);

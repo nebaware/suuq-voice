@@ -1,0 +1,7 @@
+.wrap { display: flex; justify-content: center; padding-top: 20px; }
+.roleRow { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.role {
+  display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line);
+  border-radius: 999px; padding: 7px 14px; cursor: pointer; font-size: 0.88rem; font-weight: 600;
+}
+.roleOn { border-color: var(--purple); background: #f7f3ff; color: var(--purple-deep); }

@@ -17,7 +17,7 @@ import { deals, recommendForBuyer, trending, similar, buyAgain, setRestockAlert,
 import { analytics, mystats, priceStats } from "../services/insights.js";
 import { validateInitData } from "../services/telegram-webapp.js";
 import { ensureUser } from "../services/users.js";
-import { productByAlias } from "../i18n/products.js";
+import { productByAlias, productByCode } from "../i18n/products.js";
 import { landingPage, catalogPage, payPage, paymentResultPage, miniAppPage, searchPage, sellerProfilePage, dashboardPage } from "./pages.js";
 import { sellerDashboard, adjustStock, smartSearch, paymentMode, handleSms, handleUssd, trustProfile } from "../services/phase1.js";
 import { mountApiV1 } from "../api/v1.js";
@@ -50,7 +50,9 @@ export function createApp() {
   };
 
   // ── health & landing ─────────────────────────────────────────────────
-  router.add("GET", "/", wrap(({ env }) => landingPage(env)));
+  // "/" is now the customer storefront (web/customer-app, served by the Node
+  // adapter / Workers static assets); the v1 landing page keeps living at /about.
+  router.add("GET", "/about", wrap(({ env }) => landingPage(env)));
   const health = () => json({ ok: true, service: "suuq-voice", time: new Date().toISOString() });
   router.add("GET", "/health", wrap(health));
   router.add("GET", "/api/health", wrap(health));
@@ -151,18 +153,22 @@ export function createApp() {
 
   // ── v1.1: recommendations, search, insights, alerts, Mini App ─────────
   const scoredOut = (env, lang, scored) =>
-    scored.map(({ listing, score, reasons }) => ({
-      id: listing.id,
-      title: listingCard(listing, lang),
-      product: listing.productCode,
-      price: listing.unitPriceBirr,
-      unit: listing.unit,
-      market: listing.location,
-      seller: env.state.users[listing.sellerId] ? env.state.users[listing.sellerId].name : listing.sellerId,
-      remaining: listing.quantity - (listing.soldQty || 0),
-      score,
-      reasons,
-    }));
+    scored.map(({ listing, score, reasons }) => {
+      const p = productByCode(listing.productCode);
+      return {
+        id: listing.id,
+        title: listingCard(listing, lang),
+        product: listing.productCode,
+        category: p ? p.category : "other",
+        price: listing.unitPriceBirr,
+        unit: listing.unit,
+        market: listing.location,
+        seller: env.state.users[listing.sellerId] ? env.state.users[listing.sellerId].name : listing.sellerId,
+        remaining: listing.quantity - (listing.soldQty || 0),
+        score,
+        reasons,
+      };
+    });
 
   router.add("GET", "/api/deals", wrap(({ url, env }) => {
     const lang = url.searchParams.get("lang") || "am";

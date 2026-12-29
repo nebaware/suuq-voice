@@ -1,0 +1,12 @@
+.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.items li { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.items li:last-child { border-bottom: none; }
+.methods { display: flex; flex-direction: column; gap: 8px; }
+.method {
+  display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--line);
+  border-radius: 12px; padding: 12px; cursor: pointer; transition: border-color 0.12s ease;
+}
+.method input { margin-top: 4px; }
+.methodOn { border-color: var(--purple); background: #f7f3ff; }
+.method strong { font-size: 0.92rem; }
+.method p { margin: 2px 0 0; color: var(--muted); font-size: 0.8rem; }
