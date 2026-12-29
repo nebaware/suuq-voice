@@ -38,8 +38,15 @@ export function issueReceipt(state, { order, providerRef = null, method = null }
 }
 
 export function confirmCash(state, { orderId, actorId = "driver" }) {
-  const serial = (state.receiptsByOrder || {})[orderId];
-  if (!serial) throw new Error("no receipt for order: " + orderId);
+  const order = state.orders[orderId];
+  if (!order) throw new Error("order not found: " + orderId);
+  let serial = (state.receiptsByOrder || {})[orderId];
+  // v2.0: cash orders get their digital receipt exactly here - at hand-over, when the
+  // cash is confirmed by the party who received it (screenshot economy, cash edition).
+  if (!serial) {
+    const receipt = issueReceipt(state, { order, providerRef: null, method: "cash" });
+    serial = receipt.serial;
+  }
   state.receipts[serial].cashConfirmed = true;
   audit(state, { actorId, action: "cash_confirmed", detail: serial });
   return state.receipts[serial];

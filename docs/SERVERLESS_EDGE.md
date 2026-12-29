@@ -122,3 +122,16 @@ philosophy extended to money.
 - The MVP uses one KV snapshot key - correct for demo scale, not for concurrent multi-region writes; the production path is the D1 schema (`schema.sql`) with per-entity tables, which the store interface already mirrors.
 - `wrangler dev/deploy` is exercised by the team, not in CI (CI runs the Node path of the same handler); the two adapters share 100% of business logic by construction.
 - Voice clips are not persisted in the demo (fixtures only); the R2 binding in `wrangler.toml` is the prepared production path with the 30-day TTL deletion job.
+
+
+## v2.0 additions (how the new modules map to the course concepts)
+
+| Course concept (Chapter 4) | v2.0 module |
+|---|---|
+| Serverless API pattern (API Gateway -> function) | `/api/v1` route table over the SAME stateless handler; one deployment unit for bot + web + gateways |
+| Event-driven processing (queues) | payment bundle callbacks fan out per-order state changes + notifications; SMS outbox; edge sync batches |
+| Function orchestration / durable workflow | order state machine extended: cancel-with-release, dispute -> refund (audited, ledgered), cash-confirm issues receipt at hand-over |
+| Statelessness | bearer tokens are stateless HMACs (no session store); every dashboard read computes from the awaited snapshot |
+| Edge computing (device layer) | `src/services/edge.js` + `edge/client.js`: offline queue, store-and-forward, idempotency (eventId), optimistic concurrency (listing version), per-device HMAC auth |
+| Security (least privilege) | RBAC roles on every `/api/v1` route; PBKDF2 passwords; demo vs production enrollment gates (`DEMO_MODE=0` requires admin to enroll devices) |
+| Vendor lock-in mitigation | still one handler, zero dependencies, web-standard APIs only — verified by the 71-test suite on Node and by `wrangler deploy` on Workers |

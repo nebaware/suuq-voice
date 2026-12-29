@@ -152,3 +152,33 @@ the order state is persisted, and the ledger records each transition.
 voice clips not persisted in the MVP (R2 binding prepared with the 30-day TTL design),
 telegram get-file requires the bot to download audio within Telegram's limits (20 MB via
 bot API — voice notes are far below that).
+
+
+## v2.0 channels & edge runbook
+
+### USSD (feature phones)
+1. Register the callback URL with your aggregator (Africa's Talking or compatible):
+   `POST https://<deployment>/api/ussd` — replies are `CON`/`END` plain text.
+2. Local testing without any gateway: `GET /api/ussd/simulate?text=1*1*1*1*2`.
+3. Set `USSD_GATEWAY_URL` if the aggregator requires callback registration via API.
+   USSD trades settle **cash on pickup** by design (no payment rails on GSM menus).
+
+### SMS (feature phones)
+1. Point the gateway webhook to `POST https://<deployment>/api/sms/incoming`
+   (body `{from, text}` — AT-compatible).
+2. Outbound replies queue in `/api/sms/outbox` in dry-run; poll it from the gateway
+   relay or set `SMS_API_KEY` + `SMS_SENDER_ID` when the provider is live.
+
+### Edge kiosks
+1. On the tablet/Pi: `node edge/client.js register --label "Ashewa kiosk 01" --market ashewa --seller u-hanan`
+   (production `DEMO_MODE=0` requires an operator token for enrollment).
+2. Daily driver: the kiosk app (teammate brief 05) or the CLI
+   (`sale`, `sync`, `catalog`). Secrets live only in `edge/.device.json` (git-ignored).
+3. Operators watch device health at `GET /api/v1/admin/edge/devices` (conflicts glow).
+
+### Web dashboards (teammates)
+- Contract: `docs/openapi.yaml`. Briefs: `docs/TEAMMATE_PROMPTS/`.
+- Set `AUTH_SECRET` to a strong random value per deployment (rotating it revokes all
+  web sessions — cheap and safe).
+- CORS: same-origin via the dev proxy in production serve the built apps from the same
+  domain, or add your allowed origins in front of the worker (recommended for the pilot).

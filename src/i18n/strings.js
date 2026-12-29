@@ -273,6 +273,18 @@ const S = {
     orm: "{amount} birr — asitti kaffaali: {url}",
     som: "{amount} birr — halkan ku bixi: {url}",
   },
+  askIntro: {
+    en: "Marketplace assistant (answers only from live records):",
+    am: "የገበያ አጋዥ (ከቀጥታ መዝገብ ብቻ ይመልሳል)፦",
+    orm: "Gargaaraa geejjaa (deebii galmee jiraa irraa qofa):",
+    som: "Kaaliye suuqa (jawaab ka baxa diiwaanka oo keliya):",
+  },
+  askHint: {
+    en: "Try: /ask price of mango · /ask what can I get under 100 birr · /ask who is the most trusted seller",
+    am: "ይሞክሩ፦ /ask price of mango · /ask what can I get under 100 birr",
+    orm: "Yaali: /ask price of mango · /ask what can I get under 100 birr",
+    som: "Isku day: /ask price of mango · /ask what can I get under 100 birr",
+  },
 };
 
 const LANGS = ["en", "am", "orm", "som"];

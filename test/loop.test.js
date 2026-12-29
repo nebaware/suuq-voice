@@ -104,11 +104,11 @@ test("core loop: voice note -> confirm -> reserve -> pay -> receipt -> delivery 
   res = await call("POST", "/api/console/action", { action: "driver_update", tripId: trip.id, tripAction: "delivered" }, { "x-console-token": "demo-console" });
   assert.equal(state.orders[orderId].status, "delivered");
 
-  // 7) both sides rate -> order RATED
+  // 7) both sides rate -> order RATED (seed v2 adds historical demo reviews, so count per-order)
   await call("POST", "/simulate", { actorId: "u-yusuf", type: "callback", data: `rate:${orderId}:5` });
   await call("POST", "/simulate", { actorId: "u-chaltu", type: "callback", data: `rate:${orderId}:5` });
   assert.equal(state.orders[orderId].status, "rated");
-  assert.equal(state.reviews.length, 2);
+  assert.equal(state.reviews.filter((r) => r.orderId === orderId).length, 2);
 
   // 8) ledger chain verifies; bulletin generates
   const ledger = await (await call("GET", "/api/ledger")).json();
@@ -123,7 +123,7 @@ test("core loop: voice note -> confirm -> reserve -> pay -> receipt -> delivery 
   assert.match(html, /viewport/); // responsive meta present
 
   // 10) deals API ranks the cheaper vendor on top with a localized reason
-  const dealsData = await (await call("GET", "/api/deals?lang=en")).json();
+  const dealsData = await (await call("GET", "/api/deals?lang=en&limit=50")).json();
   assert.ok(dealsData.deals.length >= 2, "deals available");
   const mangoDeals = dealsData.deals.filter((d) => d.product === "mango");
   assert.ok(mangoDeals.length >= 2, "two competing mango listings");

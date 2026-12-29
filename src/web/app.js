@@ -17,8 +17,11 @@ import { deals, recommendForBuyer, trending, similar, buyAgain, setRestockAlert,
 import { analytics, mystats, priceStats } from "../services/insights.js";
 import { validateInitData } from "../services/telegram-webapp.js";
 import { ensureUser } from "../services/users.js";
+import { productByAlias } from "../i18n/products.js";
 import { landingPage, catalogPage, payPage, paymentResultPage, miniAppPage, searchPage, sellerProfilePage, dashboardPage } from "./pages.js";
 import { sellerDashboard, adjustStock, smartSearch, paymentMode, handleSms, handleUssd, trustProfile } from "../services/phase1.js";
+import { mountApiV1 } from "../api/v1.js";
+import { seedV2 } from "../core/seed2.js";
 
 export function createApp() {
   const router = createRouter();
@@ -34,6 +37,12 @@ export function createApp() {
       env.state.seeded = true;
       await saveStore(env);
     } else if (env.DEMO_MODE === "1" && renewSeedListings(env.state)) {
+      await saveStore(env);
+    }
+    // v2.0: rich dashboard dataset (users with demo logins, cross-category listings,
+    // real paid orders with receipts + ratings, an edge kiosk). Additive & idempotent.
+    if (!env.state.seededV2) {
+      await seedV2(env.state);
       await saveStore(env);
     }
     env.outbox = env.outbox || [];
@@ -99,16 +108,19 @@ export function createApp() {
     const sig = url.searchParams.get("sig") || "";
     const okSig = await verifyPaymentSignature(env, { provider: params.provider, ref, result, signature: sig });
     if (!okSig) return json({ ok: false, error: "invalid callback signature" }, 401);
-    const { order, receipt, idempotent } = await handleProviderCallback(env.state, env, {
+    const { order, receipt, orders, receipts, idempotent } = await handleProviderCallback(env.state, env, {
       provider: params.provider,
       ref,
       result,
     });
     await saveStore(env);
     if (order && receipt) {
-      // notify buyer + seller that payment truth landed (no screenshots needed)
-      await notifyUser(env, order.buyerId, t_paid(receipt.serial));
-      await notifyUser(env, order.sellerId, t_sold(order));
+      // notify every affected party that payment truth landed (no screenshots needed)
+      for (const o of orders || [order]) {
+        const r = (receipts || [])[orders.indexOf(o)] || receipt;
+        await notifyUser(env, o.buyerId, t_paid(r.serial));
+        await notifyUser(env, o.sellerId, t_sold(o));
+      }
     }
     return paymentResultPage(env, { ref, paid: result === "success" && !!receipt, orderId: order ? order.id : null, serial: receipt ? receipt.serial : null });
   }));
@@ -154,7 +166,8 @@ export function createApp() {
 
   router.add("GET", "/api/deals", wrap(({ url, env }) => {
     const lang = url.searchParams.get("lang") || "am";
-    return json({ ok: true, deals: scoredOut(env, lang, deals(env.state, { market: url.searchParams.get("market"), limit: 10 })) });
+    const limit = Math.min(50, parseInt(url.searchParams.get("limit") || "10", 10));
+    return json({ ok: true, deals: scoredOut(env, lang, deals(env.state, { market: url.searchParams.get("market"), limit })) });
   }));
   router.add("GET", "/api/recommendations", wrap(({ url, env }) => {
     const lang = url.searchParams.get("lang") || "am";
@@ -207,6 +220,9 @@ export function createApp() {
     return json({ ok: true, listing: updated });
   }));
   router.add("GET", "/api/payments/mode", wrap(({ env }) => json({ ok: true, mode: paymentMode(env) })));
+  // Phase-1 lightweight channels (JSON, keyed by userId). The FULL gateway-format
+  // channels - Africa's Talking USSD with reservations (POST /api/ussd) and SMS
+  // commands keyed by phone (POST /api/sms/incoming) - are mounted below via mountApiV1.
   router.add("POST", "/sms", wrap(async ({ request, env }) => {
     const body = await readJson(request);
     const result = handleSms(env.state, { userId: body.userId, text: body.text });
@@ -381,6 +397,9 @@ export function createApp() {
       <p class="muted">POST /api/console/action with header x-console-token. Actions: dispatch, driver_update, refund, ban, agent_for.</p>
     `);
   }));
+
+  // ── v2.0: dashboard API layer (auth, catalog, orders, seller, admin, channels, edge) ──
+  mountApiV1(router, wrap);
 
   return router;
 }

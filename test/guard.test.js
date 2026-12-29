@@ -39,10 +39,11 @@ test("rate limit window resets after expiry", async () => {
   assert.doesNotThrow(() => rateLimit(state, "u-z", { windowMs: 10000, max: 5 }));
 });
 
-test("listing cap blocks the spammy seller at 8 active listings", async () => {
+test("listing cap blocks the spammy seller at 12 active listings", async () => {
   const { state } = await boot();
-  // checkNewListing is called BEFORE creating each new listing: 7 active = ok
-  for (let i = 0; i < 7; i++) {
+  // checkNewListing is called BEFORE creating each new listing: 11 active = ok
+  // cap is 12 active listings (v2 catalog: stalls legitimately run 10+ lines)
+  for (let i = 0; i < 11; i++) {
     createDirect(state, {
       sellerId: "u-spam", productCode: "mango", quantity: 10, unit: "kg",
       unitPriceBirr: 50 + i, location: "ashewa", langSource: "orm",
@@ -55,7 +56,7 @@ test("listing cap blocks the spammy seller at 8 active listings", async () => {
     unitPriceBirr: 57, location: "ashewa", langSource: "orm",
     provenance: { extractor: "test", promptVersion: "t", confirmedBy: "u-spam" },
   });
-  assert.throws(() => checkNewListing(state, "u-spam"), /LISTING_LIMIT:8/);
+  assert.throws(() => checkNewListing(state, "u-spam"), /LISTING_LIMIT:12/);
 });
 
 test("duplicate listing warning finds same product+price+market only", async () => {

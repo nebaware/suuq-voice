@@ -18,6 +18,8 @@ import { recommendForBuyer, deals, trending, buyAgain, trackView, trackOrder, se
 import { rateLimit, RateLimitError, checkNewListing, duplicateListingWarning } from "../services/guard.js";
 import { extractListing, extractListingLLM } from "../ai/extract.js";
 import { transcribe } from "../ai/transcribe.js";
+import { ask } from "../services/assistant.js";
+import { priceHint } from "../services/pricing.js";
 
 function langOf(user) {
   return user && user.lang ? user.lang : "am";
@@ -236,6 +238,16 @@ async function handleCommand(text, user, env, lang) {
       await send(env, { chatId, text: b.text });
       return;
     }
+    case "/ask": {
+      const q = args.join(" ").trim();
+      if (!q) {
+        await send(env, { chatId, text: t("askIntro", lang) + "\n" + t("askHint", lang) });
+        return;
+      }
+      const answer = ask(env.state, { question: q, lang });
+      await send(env, { chatId, text: t("askIntro", lang) + "\n\n" + answer.text });
+      return;
+    }
     case "/privacy": {
       await send(env, { chatId, text: "Voice consent: " + (hasVoiceConsent(user) ? "GRANTED" : "none") + ". Audio deleted after 30 days. Press /start to re-consent." });
       return;
@@ -324,6 +336,11 @@ async function proposeListing(env, user, lang, { fixture = null, transcript = nu
     unitPriceBirr: extraction.draft.unitPriceBirr,
     location: extraction.draft.location || "ashewa",
   });
+  const hint = priceHint(env.state, {
+    productCode: extraction.draft.product,
+    location: extraction.draft.location || "ashewa",
+    unitPriceBirr: extraction.draft.unitPriceBirr,
+  });
   const listing = createDraft(env.state, {
     sellerId,
     extraction,
@@ -338,6 +355,7 @@ async function proposeListing(env, user, lang, { fixture = null, transcript = nu
       "\n\n" +
       listingCard(listing, lang) +
       (listing.priceFlag ? "\n⚠️ " + t("listingOutOfRange", lang) : "") +
+      (hint ? "\n💡 " + hint : "") +
       (dupId ? "\n⚠️ " + t("dupWarn", lang, { id: dupId }) : "") +
       (user.role === "agent" ? "\n" + t("agentOnBehalf", lang, { agent: user.handle || user.id, vendor: sellerId }) : "") +
       "\n\nListing " + listing.id + " · Product: " + listing.productCode + " · Confidence: " + listing.confidence + "%",

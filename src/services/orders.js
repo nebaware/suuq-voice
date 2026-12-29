@@ -51,8 +51,25 @@ export function reserve(state, { listingId, buyerId, qty, onBehalfOf = null }) {
   };
   state.orders[id] = order;
   l.soldQty += qty;
+  l.version = (l.version || 1) + 1; // optimistic-concurrency counter (edge sync, v2.0)
   audit(state, { actorId: buyerId, onBehalfOf, action: "order_reserved", detail: `${id} ${qty}${l.unit} ${listingId}` });
   return order;
+}
+
+// Cancel a reserved order and RELEASE THE STOCK LOCK (v2.0 - buyer remorse, seller
+// rejection). Only reserved orders can be cancelled; expired ones already released.
+export function cancelOrder(state, { orderId, actorId, onBehalfOf = null }) {
+  const o = state.orders[orderId];
+  if (!o) throw new Error("order not found: " + orderId);
+  if (o.status !== "reserved") throw new Error("only reserved orders can be cancelled: " + orderId + " (" + o.status + ")");
+  transition(state, orderId, "cancelled", actorId, onBehalfOf);
+  const l = state.listings[o.listingId];
+  if (l) {
+    l.soldQty = Math.max(0, (l.soldQty || 0) - o.quantity);
+    l.version = (l.version || 1) + 1;
+  }
+  audit(state, { actorId, onBehalfOf, action: "order_cancelled_stock_released", detail: orderId });
+  return o;
 }
 
 export function transition(state, orderId, to, actorId, onBehalfOf = null) {
@@ -100,7 +117,7 @@ export function choosePayment(state, { orderId, method, actorId }) {
   const o = state.orders[orderId];
   if (!o) throw new Error("order not found: " + orderId);
   if (o.status !== "reserved") throw new Error("order is not reserved: " + orderId + " (" + o.status + ")");
-  if (method !== "telebirr_mock" && method !== "cash") throw new Error("unknown payment method: " + method);
+  if (method !== "telebirr_mock" && method !== "cash" && method !== "chapa_local") throw new Error("unknown payment method: " + method);
   o.method = method;
   o.updatedAt = new Date().toISOString();
   if (method === "cash") {
@@ -115,32 +132,44 @@ export function choosePayment(state, { orderId, method, actorId }) {
 export async function applyPaymentCallback(state, { provider, ref, result, actorId = "payment-provider" }) {
   const p = state.payments[ref];
   if (!p || p.provider !== provider) throw new Error("unknown payment session: " + ref);
-  const o = state.orders[p.orderId];
-  if (!o) throw new Error("order not found for payment: " + ref);
+  const orderIds = p.orderIds || [p.orderId];
+  const orders = orderIds.map((id) => state.orders[id]).filter(Boolean);
+  if (!orders.length) throw new Error("order not found for payment: " + ref);
+  const first = orders[0];
 
   if (p.status === "paid") {
-    return { order: o, receipt: state.receiptsByOrder?.[o.id] || null, idempotent: true };
+    // Idempotent: a duplicate webhook (or a retry after a dropped response) is a no-op.
+    const receipts = orderIds.map((id) => (state.receiptsByOrder || {})[id] || null);
+    return { order: first, receipt: receipts[0], orders, receipts, idempotent: true };
   }
   if (result !== "success") {
     p.status = "failed";
     audit(state, { actorId, action: "payment_failed", detail: ref });
-    return { order: o, receipt: null, idempotent: false };
+    return { order: first, receipt: null, orders, receipts: [], idempotent: false };
   }
 
-  // 1) SAVE FIRST: order state + durable audit record, before anything "publishes".
+  // 1) SAVE FIRST: persist every order's paid state BEFORE anything "publishes".
   p.status = "paid";
   p.paidAt = new Date().toISOString();
-  transition(state, o.id, "paid", actorId);
-  audit(state, { actorId, action: "order_state_persisted", detail: `${o.id} paid via ${provider}` });
+  for (const o of orders) {
+    if (o.status === "reserved") {
+      transition(state, o.id, "paid", actorId);
+    }
+  }
+  audit(state, { actorId, action: "order_state_persisted", detail: `${orders.map((o) => o.id).join(", ")} paid via ${provider}` });
 
-  // 2) THEN PUBLISH: ledger entry + receipt only after the state is persisted.
-  await appendLedger(state, {
-    userId: o.buyerId,
-    orderId: o.id,
-    type: "order_paid",
-    amount: o.totalBirr,
-    payload: { provider, ref, sellerId: o.sellerId },
-  });
-  const receipt = issueReceipt(state, { order: o, providerRef: ref, method: provider });
-  return { order: o, receipt, idempotent: false };
+  // 2) THEN PUBLISH: ledger entry + receipt per order, only after state is persisted.
+  const receipts = [];
+  for (const o of orders) {
+    await appendLedger(state, {
+      userId: o.buyerId,
+      orderId: o.id,
+      type: "order_paid",
+      amount: o.totalBirr,
+      payload: { provider, ref, sellerId: o.sellerId },
+    });
+    const already = (state.receiptsByOrder || {})[o.id];
+    receipts.push(already ? state.receipts[already] : issueReceipt(state, { order: o, providerRef: ref, method: provider }));
+  }
+  return { order: first, receipt: receipts[0], orders, receipts, idempotent: false };
 }

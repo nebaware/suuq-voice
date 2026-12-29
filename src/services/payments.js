@@ -11,21 +11,32 @@
 import { seqNext, audit } from "../core/store.js";
 import { applyPaymentCallback } from "./orders.js";
 
-export function createPaymentSession(state, { orderId, provider = "telebirr_mock" }) {
-  const o = state.orders[orderId];
-  if (!o) throw new Error("order not found: " + orderId);
-  if (o.status !== "reserved") throw new Error("order is not payable: " + orderId + " (" + o.status + ")");
+export function createPaymentSession(state, { orderId = null, orderIds = null, provider = "telebirr_mock" }) {
+  // v2.0: orderIds (bundle checkout from the web cart) or a single orderId.
+  const ids = orderIds && orderIds.length ? orderIds : [orderId].filter(Boolean);
+  if (!ids.length) throw new Error("orderId or orderIds required");
+  const orders = ids.map((id) => state.orders[id]);
+  if (orders.some((o) => !o)) throw new Error("order not found in bundle");
+  const buyerIds = [...new Set(orders.map((o) => o.buyerId))];
+  if (buyerIds.length !== 1) throw new Error("all orders in a bundle must belong to one buyer");
+  if (orders.some((o) => o.status !== "reserved")) {
+    const bad = orders.find((o) => o.status !== "reserved");
+    throw new Error("order is not payable: " + bad.id + " (" + bad.status + ")");
+  }
+  const amountBirr = Math.round(orders.reduce((a, o) => a + o.totalBirr, 0) * 100) / 100;
   const ref = "TBX-" + seqNext(state, "payment", "P").slice(2);
   state.payments[ref] = {
     ref,
     provider,
-    orderId,
-    amountBirr: o.totalBirr,
-    buyerId: o.buyerId,
+    orderId: ids.length === 1 ? ids[0] : ids[0], // primary order (back-compat)
+    orderIds: ids,                                // full bundle (v2.0)
+    bundle: ids.length > 1,
+    amountBirr,
+    buyerId: buyerIds[0],
     status: "session_open",
     createdAt: new Date().toISOString(),
   };
-  audit(state, { actorId: o.buyerId, action: "payment_session_created", detail: `${ref} ${provider}` });
+  audit(state, { actorId: buyerIds[0], action: "payment_session_created", detail: `${ref} ${provider}${ids.length > 1 ? " bundle " + ids.join(",") : " " + ids[0]}` });
   return state.payments[ref];
 }
 

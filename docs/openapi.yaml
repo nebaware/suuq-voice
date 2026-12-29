@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: Suuq Voice API
+  version: 2.0.0
+  description: >
+    Voice-first AI marketplace for Dire Dawa informal traders. This is the integration
+    contract for the web dashboards (customer storefront, seller dashboard, admin panel),
+    the feature-phone channels (USSD, SMS) and the edge kiosk sync API.
+    Money is always ETB (birr) as a number. Display language is selected with ?lang=en|am|orm|som.
+    Auth: "Authorization: Bearer SVT..." tokens from /auth/login. Demo accounts: any seeded
+    phone with password "demo1234" (see README "Demo accounts").
+servers:
+  - url: http://localhost:3000
+    description: local server (npm start)
+tags:
+  - { name: auth, description: Web-dashboard accounts and bearer tokens }
+  - { name: catalog, description: Public product catalog, search, sellers, price intel }
+  - { name: orders, description: Buyer orders, checkout, payments, reviews, disputes }
+  - { name: seller, description: Seller dashboard (listings, inventory, orders, analytics) }
+  - { name: admin, description: Admin panel (users, moderation, disputes, reports) }
+  - { name: assistant, description: Grounded marketplace Q&A }
+  - { name: channels, description: USSD + SMS gateways (feature phones) }
+  - { name: edge, description: Edge kiosk inventory sync (HMAC-signed) }
+
+paths:
+  /api/v1:
+    get:
+      tags: [catalog]
+      summary: API index (groups + demo accounts)
+      responses: { "200": { description: ok } }
+
+  # ── auth ────────────────────────────────────────────────────────────────
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Register a buyer or seller account (phone + password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone, password]
+              properties:
+                name: { type: string, example: "Amina Hasan" }
+                phone: { type: string, example: "0911222333" }
+                password: { type: string, minLength: 6 }
+                role: { type: string, enum: [buyer, seller], default: buyer }
+                lang: { type: string, enum: [en, am, orm, som], default: am }
+                market: { type: string, example: ashewa }
+                storeName: { type: string, example: "Amina Spices" }
+      responses:
+        "201": { description: "created; returns token + user" }
+        "400": { description: validation error }
+        "409": { description: phone already registered }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Login with phone + password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, password]
+              properties: { phone: { type: string }, password: { type: string } }
+      responses:
+        "200": { description: "token + user" }
+        "401": { description: invalid credentials }
+        "403": { description: account suspended }
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Current profile (Bearer)
+      responses: { "200": { description: user }, "401": { description: bad token } }
+    patch:
+      tags: [auth]
+      summary: Update profile (name, lang, market, storeName)
+      responses: { "200": { description: user } }
+
+  # ── catalog ─────────────────────────────────────────────────────────────
+  /api/v1/products:
+    get:
+      tags: [catalog]
+      summary: Search the live catalog (multilingual + fuzzy)
+      parameters:
+        - { in: query, name: q, schema: { type: string }, description: "free text in en/am/orm/som - typo tolerant" }
+        - { in: query, name: market, schema: { type: string, enum: [ashewa, taiwan, kefira] } }
+        - { in: query, name: category, schema: { type: string, description: "produce|grains|pulses|spices|household|electronics|textiles" } }
+        - { in: query, name: minprice, schema: { type: number } }
+        - { in: query, name: maxprice, schema: { type: number } }
+        - { in: query, name: sort, schema: { type: string, enum: [recommended, price_asc, price_desc, rating, newest], default: recommended } }
+        - { in: query, name: page, schema: { type: integer, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, default: 20, maximum: 50 } }
+        - { in: query, name: lang, schema: { type: string, default: en } }
+      responses:
+        "200":
+          description: "items[] (ProductCard), total, page, facets { categories[], markets[] }"
+  /api/v1/products/{id}:
+    get:
+      tags: [catalog]
+      summary: Product detail + similar listings + seller card
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, example: LST-0001 } }
+        - { in: query, name: lang, schema: { type: string } }
+      responses: { "200": { description: "product, similar[], seller" }, "404": { description: unknown listing } }
+  /api/v1/categories:
+    get:
+      tags: [catalog]
+      summary: Category list with live listing counts
+      responses: { "200": { description: "categories[] {code,name{en,am,orm,som},listings}" } }
+  /api/v1/markets:
+    get:
+      tags: [catalog]
+      summary: Pilot markets (names in all four languages)
+      responses: { "200": { description: markets[] } }
+  /api/v1/sellers/{id}:
+    get:
+      tags: [catalog]
+      summary: Public seller profile - badges, trust score, reviews, listings
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: lang, schema: { type: string } }
+      responses: { "200": { description: "seller + reviews[]" }, "404": { description: unknown } }
+  /api/v1/price-suggestion:
+    get:
+      tags: [catalog]
+      summary: Market-median price check for a product (decision aid for sellers)
+      parameters:
+        - { in: query, name: product, required: true, schema: { type: string } }
+        - { in: query, name: market, schema: { type: string } }
+        - { in: query, name: price, schema: { type: number } }
+      responses: { "200": { description: "suggestion {verdict, median, trend, suggestedBand, reason}" } }
+
+  # ── assistant ───────────────────────────────────────────────────────────
+  /api/v1/assistant:
+    get:
+      tags: [assistant]
+      summary: Ask the grounded marketplace assistant
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string }, description: "e.g. 'price of mango', 'what can I get under 100 birr', 'who is the most trusted seller'" }
+        - { in: query, name: lang, schema: { type: string, default: en } }
+      responses:
+        "200":
+          description: "answer text + intent + sources[] (listing ids). Never invents facts; unknown says unknown."
+
+  # ── orders (buyer) ──────────────────────────────────────────────────────
+  /api/v1/orders:
+    post:
+      tags: [orders]
+      summary: Reserve stock (60-minute lock)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId]
+              properties: { listingId: { type: string }, qty: { type: integer, default: 1 } }
+      responses: { "201": { description: order }, "400": { description: "not enough stock" } }
+    get:
+      tags: [orders]
+      summary: My orders (Bearer)
+      parameters:
+        - { in: query, name: status, schema: { type: string, description: "reserved|awaiting_pickup|paid|dispatched|delivered|rated|cancelled|expired|refunded" } }
+      responses: { "200": { description: "orders[]" } }
+  /api/v1/checkout:
+    post:
+      tags: [orders]
+      summary: Cart checkout - one or many items; returns a payment session
+      description: "Multi-item carts get ONE bundle telebirr sandbox session covering all orders (one checkout URL)."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties: { listingId: { type: string }, qty: { type: integer } }
+                method: { type: string, enum: [telebirr, chapa, cash], default: telebirr }
+      responses: { "201": { description: "orders[] + payment {provider, ref, amountBirr, checkoutUrl}" } }
+  /api/v1/orders/{id}:
+    get:
+      tags: [orders]
+      summary: Order detail + receipt text
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: order }, "403": { description: not your order } }
+  /api/v1/orders/{id}/pay:
+    post:
+      tags: [orders]
+      summary: Choose payment (telebirr sandbox / Chapa / cash-on-pickup)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { method: { type: string, enum: [telebirr, chapa, cash] } }
+      responses: { "200": { description: "payment session / cash note" } }
+  /api/v1/orders/{id}/cancel:
+    post:
+      tags: [orders]
+      summary: Cancel a reserved order (stock lock released)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: order } }
+  /api/v1/orders/{id}/reviews:
+    post:
+      tags: [orders]
+      summary: Rate the trade (1-5, after delivery)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties: { rating: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } }
+      responses: { "201": { description: review } }
+  /api/v1/orders/{id}/dispute:
+    post:
+      tags: [orders]
+      summary: Open a dispute (trade parties only)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: { reason: { type: string } }
+      responses: { "201": { description: dispute } }
+  /api/v1/alerts:
+    post:
+      tags: [orders]
+      summary: Subscribe to a restock alert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product]
+              properties: { product: { type: string }, market: { type: string } }
+      responses: { "201": { description: alert } }
+
+  # ── seller dashboard ────────────────────────────────────────────────────
+  /api/v1/seller/summary:
+    get:
+      tags: [seller]
+      summary: "Everything the dashboard home needs: GMV, series, top products, trust, badges, low stock"
+      parameters: [{ in: query, name: days, schema: { type: integer, default: 14 } }]
+      responses: { "200": { description: summary } }
+  /api/v1/seller/listings:
+    get:
+      tags: [seller]
+      summary: My listings (any status incl. drafts/paused)
+      parameters: [{ in: query, name: status, schema: { type: string } }]
+      responses: { "200": { description: listings[] } }
+    post:
+      tags: [seller]
+      summary: "Create a listing - two modes, both human-confirmed"
+      description: "AI mode: {text: 'mango 20 kg Ashewa 65 birr'} runs the SAME extraction pipeline as a voice note and returns a draft. Form mode: {product, quantity, unitPriceBirr, market}. Both need POST /{id}/confirm to publish."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string, example: "mango 20 kg Ashewa 65 birr" }
+                product: { type: string }
+                quantity: { type: integer }
+                unitPriceBirr: { type: number }
+                market: { type: string }
+      responses: { "201": { description: "draft listing + hint" } }
+  /api/v1/seller/listings/{id}/confirm:
+    post:
+      tags: [seller]
+      summary: Confirm (publish) a draft listing
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: "active listing + priceCheck" } }
+  /api/v1/seller/listings/{id}:
+    patch:
+      tags: [seller]
+      summary: "Edit price/stock, pause or resume (bumps the edge-sync version)"
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unitPriceBirr: { type: number }
+                quantity: { type: integer }
+                status: { type: string, enum: [pause, resume] }
+      responses: { "200": { description: "listing + changes" } }
+  /api/v1/seller/listings/{id}/expiry:
+    post:
+      tags: [seller]
+      summary: Tag a best-before date (perishables; the assistant answers from it)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [expiresAt], properties: { expiresAt: { type: string, format: date-time } } }
+      responses: { "200": { description: listing } }
+  /api/v1/seller/orders:
+    get:
+      tags: [seller]
+      summary: Order inbox
+      parameters: [{ in: query, name: status, schema: { type: string } }]
+      responses: { "200": { description: orders[] } }
+  /api/v1/seller/orders/{id}/reject:
+    post:
+      tags: [seller]
+      summary: Reject a reserved order (stock released, audited)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: order } }
+  /api/v1/seller/orders/{id}/cash-confirm:
+    post:
+      tags: [seller]
+      summary: Confirm cash received at hand-over (issues the digital receipt)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: receipt } }
+  /api/v1/seller/analytics:
+    get:
+      tags: [seller]
+      summary: Same payload as /summary (kept for dashboard deep links)
+      responses: { "200": { description: analytics } }
+  /api/v1/seller/reports/sales:
+    get:
+      tags: [seller]
+      summary: Sales report rows (paid orders) - JSON or CSV
+      parameters:
+        - { in: query, name: days, schema: { type: integer, default: 30 } }
+        - { in: query, name: format, schema: { type: string, enum: [json, csv] } }
+      responses: { "200": { description: "report | text/csv" } }
+  /api/v1/seller/disputes:
+    get:
+      tags: [seller]
+      summary: Disputes on my orders
+      responses: { "200": { description: disputes[] } }
+
+  # ── admin panel ─────────────────────────────────────────────────────────
+  /api/v1/admin/overview:
+    get:
+      tags: [admin]
+      summary: "KPIs, GMV series, category & market mix, top sellers, recent audit"
+      parameters: [{ in: query, name: days, schema: { type: integer, default: 14 } }]
+      responses: { "200": { description: analytics } }
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      summary: List/search users
+      parameters:
+        - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: role, schema: { type: string } }
+      responses: { "200": { description: users[] } }
+  /api/v1/admin/users/{id}/ban:
+    post:
+      tags: [admin]
+      summary: Ban/unban a user
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { banned: { type: boolean, default: true } } } } } }
+      responses: { "200": { description: user } }
+  /api/v1/admin/users/{id}/role:
+    post:
+      tags: [admin]
+      summary: Change a user's role
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [buyer, seller, agent, driver, admin] } } } } } }
+      responses: { "200": { description: user } }
+  /api/v1/admin/sellers:
+    get:
+      tags: [admin]
+      summary: All sellers with trust scores and badges
+      responses: { "200": { description: sellers[] } }
+  /api/v1/admin/sellers/{id}/verify:
+    post:
+      tags: [admin]
+      summary: Verify a seller (ID checked -> verified badge)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: seller } }
+  /api/v1/admin/sellers/{id}/status:
+    post:
+      tags: [admin]
+      summary: "Approve / suspend a seller (suspended sellers cannot publish)"
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [approved, suspended, pending] } } } } } }
+      responses: { "200": { description: seller } }
+  /api/v1/admin/sellers/{id}/plan:
+    post:
+      tags: [admin]
+      summary: "Set plan: free | boost (boost ranks slightly higher + badge)"
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses: { "200": { description: seller } }
+  /api/v1/admin/listings:
+    get:
+      tags: [admin]
+      summary: All listings (moderation view)
+      parameters:
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: q, schema: { type: string } }
+      responses: { "200": { description: listings[] } }
+  /api/v1/admin/listings/{id}/hide:
+    post:
+      tags: [admin]
+      summary: Hide/restore a listing (moderation)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { hidden: { type: boolean, default: true } } } } } }
+      responses: { "200": { description: listing } }
+  /api/v1/admin/orders:
+    get:
+      tags: [admin]
+      summary: All orders
+      parameters: [{ in: query, name: status, schema: { type: string } }]
+      responses: { "200": { description: orders[] } }
+  /api/v1/admin/disputes:
+    get:
+      tags: [admin]
+      summary: Dispute queue
+      parameters: [{ in: query, name: status, schema: { type: string, default: open } }
+      ]
+      responses: { "200": { description: disputes[] } }
+  /api/v1/admin/disputes/{orderId}/resolve:
+    post:
+      tags: [admin]
+      summary: "Resolve a dispute: refund (audited, ledgered) or dismiss"
+      parameters: [{ in: path, name: orderId, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution]
+              properties: { resolution: { type: string, enum: [refund, dismiss] }, note: { type: string } }
+      responses: { "200": { description: dispute } }
+  /api/v1/admin/reports/daily:
+    get:
+      tags: [admin]
+      summary: Daily orders/GMV table
+      parameters: [{ in: query, name: days, schema: { type: integer, default: 14 } }]
+      responses: { "200": { description: days[] } }
+  /api/v1/admin/agents:
+    get:
+      tags: [admin]
+      summary: Market agents + drivers
+      responses: { "200": { description: agents[] } }
+  /api/v1/admin/agents/{id}/assign:
+    post:
+      tags: [admin]
+      summary: Assign an agent to a vendor (on-behalf-of selling)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [vendorId], properties: { vendorId: { type: string } } } } } }
+      responses: { "200": { description: agent } }
+  /api/v1/admin/edge/devices:
+    get:
+      tags: [admin]
+      summary: Edge kiosks + sync event summary
+      responses: { "200": { description: edge } }
+  /api/v1/admin/audit:
+    get:
+      tags: [admin]
+      summary: Recent audit trail (every state change is logged)
+      responses: { "200": { description: audit[] } }
+
+  # ── channels ────────────────────────────────────────────────────────────
+  /api/ussd:
+    post:
+      tags: [channels]
+      summary: USSD gateway callback (Africa's Talking format; replies text/plain CON/END)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { sessionId: { type: string }, serviceCode: { type: string }, phoneNumber: { type: string }, text: { type: string, description: "star-joined menu path, e.g. 1*1*2" } }
+      responses: { "200": { description: "text/plain CON|END ..." } }
+  /api/ussd/simulate:
+    get:
+      tags: [channels]
+      summary: Drive the USSD engine from the browser/tests
+      parameters:
+        - { in: query, name: text, schema: { type: string } }
+        - { in: query, name: sessionId, schema: { type: string } }
+        - { in: query, name: phone, schema: { type: string } }
+      responses: { "200": { description: "{ reply }" } }
+  /api/sms/incoming:
+    post:
+      tags: [channels]
+      summary: "SMS gateway callback. Commands: SEARCH, PRICE, ORDER, SELL, HELP"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { from: { type: string }, text: { type: string } } }
+      responses: { "200": { description: "{ replies[] }" } }
+  /api/sms/outbox:
+    get:
+      tags: [channels]
+      summary: Outbound SMS queue (dry-run mode / gateway poll)
+      responses: { "200": { description: outbox[] } }
+
+  # ── edge ────────────────────────────────────────────────────────────────
+  /api/edge/register:
+    post:
+      tags: [edge]
+      summary: Enroll a kiosk (demo mode: open; production: admin Bearer). Secret shown ONCE.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              properties: { label: { type: string }, market: { type: string }, sellerId: { type: string } }
+      responses: { "201": { description: "device + secret" } }
+  /api/edge/sync:
+    post:
+      tags: [edge]
+      summary: Push a batch of offline inventory events (HMAC-signed)
+      description: "signature = hex(HMAC-SHA256(deviceSecret, base)); base = deviceId|eventId:listingId:delta:baseVersion|... Per-event results: applied | conflict (server truth returned) | duplicate | error."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, events, signature]
+              properties:
+                deviceId: { type: string }
+                signature: { type: string }
+                events:
+                  type: array
+                  items:
+                    type: object
+                    properties: { eventId: { type: string }, listingId: { type: string }, delta: { type: integer }, baseVersion: { type: integer } }
+      responses: { "200": { description: "results[]" }, "401": { description: bad signature } }
+  /api/edge/catalog:
+    get:
+      tags: [edge]
+      summary: Pull the current catalog truth (signed: base = "deviceId|catalog|market")
+      parameters:
+        - { in: query, name: deviceId, required: true, schema: { type: string } }
+        - { in: query, name: market, schema: { type: string } }
+        - { in: query, name: signature, required: true, schema: { type: string } }
+      responses: { "200": { description: "listings[] with version + remaining" } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, description: "SVT token from /api/v1/auth/login" }
+security:
+  - bearerAuth: []

@@ -25,6 +25,7 @@ export function createDraft(state, { sellerId, extraction, langSource, provenanc
     priceFlag: extraction.priceFlag,
     confidence: extraction.confidence,
     soldQty: 0,
+    version: 1,
     createdAt: now,
     expiresAt: new Date(Date.now() + LISTING_TTL_HOURS * 3600 * 1000).toISOString(),
   };
@@ -64,10 +65,66 @@ export function createDirect(state, { sellerId, productCode, quantity, unit, uni
     priceFlag: null,
     confidence: 100,
     soldQty: 0,
+    version: 1,
     createdAt: now,
     expiresAt: new Date(Date.now() + LISTING_TTL_HOURS * 3600 * 1000).toISOString(),
   };
   return state.listings[id];
+}
+
+// Seller-side updates from the web dashboard (v2.0): price/stock changes and pause/
+// resume. Every change bumps the version (edge devices re-base on the new truth) and
+// a price change feeds the price-intelligence history.
+export function updateListing(state, { listingId, sellerId, unitPriceBirr = null, quantity = null, status = null, actorId = null }) {
+  const l = state.listings[listingId];
+  if (!l) throw new Error("listing not found: " + listingId);
+  if (l.sellerId !== sellerId) throw new Error("not your listing: " + listingId);
+  if (!["draft", "active", "paused"].includes(l.status)) throw new Error("listing is " + l.status + " and can no longer be edited");
+  const changes = {};
+  if (unitPriceBirr != null) {
+    const p = parseFloat(unitPriceBirr);
+    if (isNaN(p) || p <= 0) throw new Error("price must be a positive number");
+    if (Math.abs(p - l.unitPriceBirr) > 0.001) {
+      changes.unitPriceBirr = { from: l.unitPriceBirr, to: Math.round(p * 100) / 100 };
+      l.unitPriceBirr = Math.round(p * 100) / 100;
+    }
+  }
+  if (quantity != null) {
+    const q = parseInt(quantity, 10);
+    if (isNaN(q) || q < (l.soldQty || 0)) throw new Error(`quantity must be >= already sold (${l.soldQty || 0})`);
+    if (q !== l.quantity) {
+      changes.quantity = { from: l.quantity, to: q };
+      l.quantity = q;
+    }
+  }
+  if (status != null) {
+    if (status === "pause" && l.status === "active") { l.status = "paused"; changes.status = "paused"; }
+    else if (status === "resume" && l.status === "paused") {
+      l.status = "active";
+      l.expiresAt = new Date(Date.now() + LISTING_TTL_HOURS * 3600 * 1000).toISOString();
+      changes.status = "active";
+    } else throw new Error("cannot switch status " + l.status + " -> " + status);
+  }
+  if (!Object.keys(changes).length) throw new Error("nothing to change");
+  l.version = (l.version || 1) + 1;
+  l.updatedAt = new Date().toISOString();
+  audit(state, { actorId: actorId || sellerId, action: "listing_updated", detail: `${listingId} ${JSON.stringify(changes)} -> v${l.version}` });
+  return { listing: l, changes };
+}
+
+// Expiry-date support (v2.0): sellers can tag perishables with a best-before date;
+// the assistant answers expiry questions ONLY from this recorded field.
+export function setListingExpiry(state, { listingId, sellerId, expiresAt, actorId = null }) {
+  const l = state.listings[listingId];
+  if (!l) throw new Error("listing not found: " + listingId);
+  if (l.sellerId !== sellerId) throw new Error("not your listing: " + listingId);
+  const d = new Date(expiresAt);
+  if (isNaN(d.getTime())) throw new Error("expiresAt must be an ISO date");
+  l.expiresAt = d.toISOString();
+  l.bestBefore = d.toISOString(); // TTL vs best-before are different clocks
+  l.version = (l.version || 1) + 1;
+  audit(state, { actorId: actorId || sellerId, action: "listing_expiry_set", detail: `${listingId} best-before ${l.bestBefore}` });
+  return l;
 }
 
 export function sweepListings(state) {
@@ -99,6 +156,12 @@ export function queryListings(state, { market = null, product = null } = {}) {
     .filter((l) => (market ? l.location === market : true))
     .filter((l) => (product ? l.productCode === product : true))
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+}
+
+// Every stock move (reserve/cancel/edge sync/update) bumps the listing version -
+// this is the optimistic-concurrency token edge devices base their events on.
+export function listingVersion(listing) {
+  return listing.version || 1;
 }
 
 export function remainingQty(listing) {

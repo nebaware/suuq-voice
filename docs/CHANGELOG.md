@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.0.0 — Multi-channel platform & team integration layer (Dec 2026)
+
+**New channels:** USSD menu engine (en/am, Africa's Talking format, `POST /api/ussd`,
+simulator `/api/ussd/simulate`) and SMS command syntax (SEARCH / PRICE / ORDER / SELL /
+HELP, `POST /api/sms/incoming`, dry-run outbox) — the feature-phone on-ramp.
+
+**Web-dashboard API (`/api/v1`, OpenAPI contract `docs/openapi.yaml`):** phone+password
+accounts (PBKDF2 + HMAC bearer tokens, RBAC, shared identity across bot/web); smart
+multilingual fuzzy search with facets; product/seller/order DTOs in 4 languages; buyer
+orders incl. bundle checkout (one telebirr session pays N orders, idempotent), cancel
+with stock release, reviews, disputes; seller dashboard APIs (analytics, AI-draft
+listings from text via the same extraction pipeline, price/stock edits, pause/resume,
+best-before, order inbox, reject, cash-confirm, sales report + CSV); admin APIs
+(overview KPIs & mixes, users/ban/roles, seller verify/suspend/plan, listing
+hide/restore, disputes queue & audited refund resolution, agents, edge devices, audit).
+
+**Trust & intelligence:** computed badges + 0-100 trust score with breakdown; price
+suggestion engine (market median bands, verdicts, human-readable reasons — wired into
+the bot confirmation card and the seller API); grounded AI product assistant
+(price/budget/compare/trending/trust/expiry intents, cites listing ids, never invents,
+`/ask` bot command + `/api/v1/assistant`).
+
+**Edge Computing Module (FR-17/18):** offline-first kiosk inventory sync — HMAC-signed
+event batches, per-event applied/conflict/duplicate/error, optimistic concurrency via
+listing versions, admin device stats; reference CLI client (`npm run edge`) and
+`docs/EDGE_DEVICE.md`; teammate brief for the full kiosk app.
+
+**Foundations from the team's advanced plan:** dispute resolution, free/boost
+subscription plans (badge + ranking bump), best-before expiry tagging, catalog expanded
+to 7 categories / 22 products, rich seed dataset (demo web logins, paid orders with
+real receipts/ledger/ratings, an open dispute, an enrolled kiosk). Teammate prompt
+pack: `docs/TEAMMATE_PROMPTS/` (shared context + 5 component briefs). Tests 36 → 71.
+
 ## 1.1.1 — deployment-ready release (Dec 2026)
 
 Makes the running system deployable as a business, not just a demo:

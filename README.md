@@ -3,24 +3,35 @@
 **Speak it, sell it.** A vendor in Dire Dawa sends one voice note in Afaan Oromo, Amharic or
 Somali; Suuq Voice transcribes it, extracts a structured listing, publishes it **in three
 languages at once** after one-tap confirmation, and runs the whole trade: reservation →
-telebirr (sandbox) or cash → digital receipt → pooled bajaj delivery → ratings → a
+telebirr (sandbox) or Chapa → digital receipt → pooled bajaj delivery → ratings → a
 tamper-evident trade ledger.
 
-This repository is the hackathon MVP **and** the final project for *Recent Topics of Software
+This repository is the hackathon entry **and** the final project for *Recent Topics of Software
 Engineering* — group theme: **Serverless and Edge Computing**.
 The concept mapping is in [docs/SERVERLESS_EDGE.md](docs/SERVERLESS_EDGE.md).
+
+**v2.0** adds the full multi-channel platform: a web-dashboard API (`/api/v1`, OpenAPI
+contract) with phone+password accounts and RBAC, smart multilingual search, seller
+analytics, trust badges & scores, price suggestions, a grounded AI product assistant,
+dispute resolution, **USSD + SMS channels for feature phones**, and **offline-first edge
+kiosk inventory sync**. The web UIs themselves are built by teammates from
+[docs/TEAMMATE_PROMPTS/](docs/TEAMMATE_PROMPTS/).
 
 ## Quickstart (no dependencies, no cloud account needed)
 
 ```bash
 npm start        # serve http://localhost:3000 (storefront, catalog, console, APIs)
 npm run demo     # 21-step end-to-end run incl. deals, alerts, Chapa, analytics (offline)
-npm test         # 36 tests: extraction, state machine, receipts, recommendations,
-                 #            insights, guards, Chapa, full loop, i18n
+npm run edge     # edge-kiosk demo: offline sales -> signed sync -> conflict handling
+npm test         # 71 tests: core loop, payments, search, dashboards, USSD/SMS, edge
 ```
 
 Optional: `cp .env.example .env` and add keys (Telegram bot, Gemini, Chapa) — every key is
 optional; with none, the system runs fully offline (rules AI + payment sandboxes).
+
+**Demo web accounts** (auto-seeded, password `demo1234` for all): admin `+251911000000` ·
+sellers `+251911000002` (Chaltu, produce) `+251911000008` (Hanan, grains) `+251911000009`
+(Mukhtar, electronics) · buyers `+251911000012` (Genet) `+251911000013` (Omar).
 
 **Deployment:** the complete runbook — Telegram go-live, Cloudflare Workers (edge path),
 VPS via Docker/systemd, payments sandbox-vs-real table, and the business go-live checklist —
@@ -33,7 +44,19 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 | Catalog (edge-cacheable, 4 languages) | `/catalog?lang=som&market=taiwan` |
 | Operator console | `/console?t=demo-console` |
 | Health / stats | `/api/health`, `/api/stats` |
-| Deals / recommendations / trending / search | `/api/deals`, `/api/recommendations?buyer=`, `/api/trending`, `/api/search?q=mango` |
+| **API v1 index (groups + demo accounts)** | `/api/v1` — full contract: [docs/openapi.yaml](docs/openapi.yaml) |
+| Auth (phone+password, bearer tokens) | `POST /api/v1/auth/login`, `/register`, `GET /api/v1/auth/me` |
+| Catalog & smart search (multilingual+fuzzy, facets) | `/api/v1/products?q=ማንጎ&category=&maxprice=` |
+| Sellers, trust badges & reviews | `/api/v1/sellers/:id`, `/api/v1/categories`, `/api/v1/markets` |
+| Buyer orders, bundle checkout, reviews, disputes | `/api/v1/orders`, `/api/v1/checkout`, `…/reviews`, `…/dispute` |
+| Seller dashboard APIs | `/api/v1/seller/summary\|listings\|orders\|analytics\|reports/sales` (CSV: `?format=csv`) |
+| Admin panel APIs | `/api/v1/admin/overview\|users\|sellers\|listings\|orders\|disputes\|agents\|edge\|audit` |
+| Grounded AI assistant | `/api/v1/assistant?q=what can I get under 100 birr` |
+| Price suggestion (market median) | `/api/v1/price-suggestion?product=teff&market=ashewa&price=190` |
+| USSD gateway (feature phones) | `POST /api/ussd` · simulator: `/api/ussd/simulate?text=1*1*1*1*2` |
+| SMS gateway | `POST /api/sms/incoming` (`SEARCH mango`, `PRICE teff`, `SELL …`) · outbox `/api/sms/outbox` |
+| Edge kiosk sync (HMAC-signed) | `/api/edge/register\|sync\|catalog` — demo: `npm run edge` |
+| Deals / recommendations / trending / search (v1.1) | `/api/deals`, `/api/recommendations?buyer=`, `/api/trending`, `/api/search?q=mango` |
 | Price intelligence / analytics / personal stats | `/api/price-history`, `/api/analytics?t=`, `/api/mystats?user=` |
 | Restock alerts | `POST /api/alerts {userId, product, market}` |
 | Demo simulator (the real handler) | `POST /simulate {actorId, type, payload}` |
@@ -106,6 +129,8 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 | `AI_PROVIDER` | `rules` (deterministic, offline) or `gemini` | `rules` |
 | `CHAPA_PRIVATE_KEY` | Chapa (Ethiopia) hosted checkout - real mode | unset → `chapa_local` sandbox |
 | `PAYMENT_WEBHOOK_SECRET` | HMAC secret for provider callbacks | `dev-payment-secret` |
+| `AUTH_SECRET` | HMAC secret for /api/v1 bearer tokens (v2.0) | `dev-auth-secret` |
+| `USSD_GATEWAY_URL` / `SMS_API_KEY` | gateway credentials (v2.0); empty → dry-run | unset |
 | `CONSOLE_TOKEN` | operator console token | `demo-console` |
 | `DEMO_MODE` | enables `/simulate` | `1` (set `0` in production) |
 | `DATA_DIR` | disk snapshot dir (Node) | `./.data` |
@@ -131,9 +156,26 @@ Future of Commerce") and the group final project for "Serverless and Edge Comput
 Project recommendation, situation analysis and the full pre-coding SDLC blueprint are in the
 separate deliverable document (Suuq Voice proposal + SDLC blueprint, 4 Dec 2026).
 
+### Building with us (collaborators & AI agents)
+
+The web UIs and the kiosk app are built by teammates, each from a self-contained brief:
+
+| Component | Folder | Brief |
+|---|---|---|
+| Shared context (READ FIRST, binding) | — | [docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md](docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md) |
+| Customer web storefront | `web/customer-app/` | [01_CUSTOMER_WEB_APP.md](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md) |
+| Seller dashboard | `web/seller-dashboard/` | [02_SELLER_DASHBOARD.md](docs/TEAMMATE_PROMPTS/02_SELLER_DASHBOARD.md) |
+| Admin panel | `web/admin-panel/` | [03_ADMIN_PANEL.md](docs/TEAMMATE_PROMPTS/03_ADMIN_PANEL.md) |
+| Driver PWA | `web/driver-app/` | [04_DRIVER_PWA.md](docs/TEAMMATE_PROMPTS/04_DRIVER_PWA.md) |
+| Edge kiosk app | `edge/app/` | [05_EDGE_KIOSK_APP.md](docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md) |
+
+The roadmap (status per phase) is [docs/ROADMAP.md](docs/ROADMAP.md); the edge module
+design is [docs/EDGE_DEVICE.md](docs/EDGE_DEVICE.md).
+
 ## CI
 
-GitHub Actions config is ready at `.github/workflows/ci.yml` (tests + demo on every push). It is kept untracked in this push because the PAT used lacks the `workflow` scope — push it with a workflow-scoped token (or via the GitHub web UI "Add file") to enable CI.
+GitHub Actions runs the full test suite (71 tests) + the offline demo on every push/PR
+(`.github/workflows/ci.yml`).
 
 ## License
 

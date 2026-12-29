@@ -25,6 +25,10 @@ const emptyState = () => ({
   alerts: [],         // restock alerts {userId, product, market, ts}
   ratelimit: {},      // userId -> {windowStart, count}
   metrics: { views: {}, orders: {} }, // recommendation-engine counters
+  edgeDevices: {},    // deviceId -> {id, label, market, sellerId, secret, lastSyncAt} (v2.0)
+  edgeEvents: {},     // eventId -> {eventId, deviceId, listingId, status, detail, ts} (v2.0)
+  ussd: {},           // sessionId -> {phone, lang, node, ctx, ts} (v2.0)
+  smsOutbox: [],      // [{to, text, ts}] - gateway dry-run queue (v2.0)
   seq: {},            // per-prefix counters
 });
 

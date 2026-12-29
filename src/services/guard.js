@@ -25,8 +25,9 @@ export function rateLimit(state, userId, { windowMs = 10000, max = 20 } = {}) {
   }
 }
 
-// A fruit vendor legitimately lists 6+ products; the cap targets spam, not variety.
-const MAX_ACTIVE_LISTINGS_PER_SELLER = 8;
+// A Dire Dawa stall genuinely runs 10+ lines (produce + grains + household goods since
+// the v2 catalog); the cap targets spam floods, not variety.
+const MAX_ACTIVE_LISTINGS_PER_SELLER = 12;
 
 // Throws when the seller is over the active-listing cap; returns a duplicate warning
 // (same seller, product, price and market already active) that the bot shows but does not

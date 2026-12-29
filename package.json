@@ -1,7 +1,7 @@
 {
   "name": "suuq-voice",
-  "version": "1.1.0",
-  "description": "Voice-first AI marketplace for informal traders - serverless & edge computing final project (DDU Hackathon 2026)",
+  "version": "2.0.0",
+  "description": "Voice-first AI marketplace for informal traders - serverless & edge computing final project (DDU Hackathon 2026). Bot + USSD + SMS + web dashboards API + edge kiosk sync.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,7 +9,8 @@
     "dev": "node src/adapters/node.js",
     "demo": "node scripts/demo.js",
     "seed": "node scripts/seed.js",
-    "test": "node --test test/extraction.test.js test/orders.test.js test/receipts.test.js test/recommend.test.js test/insights.test.js test/guard.test.js test/chapa.test.js test/loop.test.js test/phase1.test.js"
+    "edge": "node edge/client.js demo",
+    "test": "node --test test/extraction.test.js test/orders.test.js test/receipts.test.js test/recommend.test.js test/insights.test.js test/guard.test.js test/chapa.test.js test/loop.test.js test/phase1.test.js test/webauth.test.js test/search2.test.js test/dashboard.test.js test/assistant.test.js test/ussd-sms.test.js test/edge.test.js"
   },
   "engines": {
     "node": ">=18"
