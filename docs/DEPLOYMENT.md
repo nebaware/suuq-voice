@@ -176,8 +176,23 @@ bot API — voice notes are far below that).
    (`sale`, `sync`, `catalog`). Secrets live only in `edge/.device.json` (git-ignored).
 3. Operators watch device health at `GET /api/v1/admin/edge/devices` (conflicts glow).
 
+### One origin, six components (Workers Static Assets)
+
+The Node adapter serves the storefront at `/` plus `/seller`, `/admin`, `/driver`,
+`/kiosk`. Workers deploys serve the identical layout through Static Assets:
+
+```bash
+npm run build:web     # builds all five web components
+npm run stage:static  # stages dist-static/ (storefront root + 4 mounts)
+```
+
+Uncomment the `[assets]` block in `wrangler.toml` (it points at `dist-static/` with
+`run_worker_first` keeping `/api/*` and the webhook on the isolate), then
+`npx wrangler deploy`. Non-API routes never hit the Worker - they come from the
+edge cache, which is exactly the "serve UI from the edge, compute at the edge" story.
+
 ### Web dashboards (teammates)
-- Contract: `docs/openapi.yaml`. Briefs: `docs/TEAMMATE_PROMPTS/`.
+- Contract: `docs/openapi.yaml`. Briefs: shared prompt pack (not committed to this repo).
 - Set `AUTH_SECRET` to a strong random value per deployment (rotating it revokes all
   web sessions — cheap and safe).
 - CORS: same-origin via the dev proxy in production serve the built apps from the same

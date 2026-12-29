@@ -1,9 +1,33 @@
 # Changelog
 
+## 2.2.0 — Owner-side integration layer (Dec 2026)
+
+**New: one origin now serves every component.** The owner built the integration glue the
+six-brief team split needs, so the platform runs end-to-end from a single `npm start`:
+
+- **Component skeletons** (React 18 + Vite, zero extra dependencies, real API, loading/
+  empty/error states, brand tokens, 4-language switcher): `web/seller-dashboard/`
+  (summary KPIs + revenue chart, listings with the AI voice-draft -> confirm flow, orders
+  with reject/cash-confirm, sales report + CSV, trust profile), `web/admin-panel/`
+  (overview KPIs, users/sellers moderation, listings, orders, disputes, daily report,
+  edge devices, audit log), `web/driver-app/` (PWA: manifest + service worker, offline
+  queue with retry, trip confirmations), `edge/app/` (kiosk: device enrollment, signed
+  catalog cache, offline sale queue, conflict surfacing, auto-sync on reconnect).
+- **Static mounts**: `src/web/mounts.js` + Node adapter serve `/seller`, `/admin`,
+  `/driver`, `/kiosk` (SPA fallback per app, traversal-guarded, unit-tested). Workers
+  Static Assets path: `npm run build:web && npm run stage:static` (`dist-static/`).
+- **API glue**: `GET /api/v1/driver/trips` — the driver-scoped trip list the team brief
+  asked for (RBAC: driver = own trips, admin = all).
+- **Seeded demo trip**: a live pooled trip (paid potato + cash clothes for `u-abebe`)
+  so the driver app has real content on first boot.
+- Scripts: `npm run build:web`, `npm run stage:static`.
+- Tests 77 -> 80 (driver-trips RBAC + mount resolver incl. traversal guard).
+
+
 ## 2.1.0 — Customer web storefront (Dec 2026)
 
 **New: `web/customer-app/` — the customer-facing React storefront**, built from the team's
-"Mesrak Market" purple mockups per `docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md`, wired to
+"Mesrak Market" purple mockups per the `01_CUSTOMER_WEB_APP.md` team brief, wired to
 the real `/api/v1` (zero mock data):
 
 - Screens: home (live category tiles, deals, trending, trust strip), faceted catalog with
@@ -66,7 +90,7 @@ listing versions, admin device stats; reference CLI client (`npm run edge`) and
 subscription plans (badge + ranking bump), best-before expiry tagging, catalog expanded
 to 7 categories / 22 products, rich seed dataset (demo web logins, paid orders with
 real receipts/ledger/ratings, an open dispute, an enrolled kiosk). Teammate prompt
-pack: `docs/TEAMMATE_PROMPTS/` (shared context + 5 component briefs). Tests 36 → 71.
+pack: `00_SHARED_CONTEXT.md` + 5 component briefs (shared with the team as files). Tests 36 → 71.
 
 ## 1.1.1 — deployment-ready release (Dec 2026)
 

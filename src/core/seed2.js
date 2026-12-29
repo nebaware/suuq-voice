@@ -12,6 +12,7 @@
 import { createDirect } from "../services/listings.js";
 import { reserve, choosePayment, applyPaymentCallback, transition } from "../services/orders.js";
 import { createPaymentSession } from "../services/payments.js";
+import { dispatchTrip } from "../services/deliveries.js";
 import { rate } from "../services/ratings.js";
 import { recordPricePoint } from "../services/insights.js";
 import { registerDevice } from "../services/edge.js";
@@ -161,6 +162,15 @@ export async function seedV2(state) {
       };
       state.audit.push({ ts: daysAgo(1, 8), actorId: p.buyer, onBehalfOf: null, action: "dispute_opened", detail: order.id });
     }
+  }
+
+  // 5b) one LIVE pooled trip so the driver app demo has content on first boot:
+  // the paid potato order + the cash-on-pickup clothes order bundled for u-abebe
+  // (both in dispatchable status; the trip rides the real dispatch pipeline).
+  const potatoOrder = Object.values(state.orders).find((o) => o.productCode === "potato" && o.status === "paid");
+  const clothesOrder = Object.values(state.orders).find((o) => o.productCode === "clothes" && o.status === "awaiting_pickup");
+  if (potatoOrder && clothesOrder) {
+    dispatchTrip(state, { orderIds: [potatoOrder.id, clothesOrder.id], driverId: "u-abebe", actorId: "u-admin" });
   }
 
   // 6) one live reserved order (the 60-minute lock in action)

@@ -496,6 +496,27 @@ export function mountApiV1(router, wrap) {
     return json({ ok: true, audit: (env.state.audit || []).slice(-100).reverse() });
   }));
 
+  // ── driver app (PWA): trips assigned to me (v2.2 owner-side glue; the driver
+  // prompt asked teams to file this endpoint as an issue - here it is, owner-built,
+  // so every team builds against the same contract instead of inventing one).
+  router.add("GET", "/api/v1/driver/trips", h(async ({ request, env, url }) => {
+    const user = await me(env.state, env, request, url, ["driver", "admin"]);
+    const mine = Object.values(env.state.deliveries)
+      .filter((t) => user.role === "admin" || t.driverId === user.id)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const trips = mine.map((t) => ({
+      id: t.id,
+      status: t.status,
+      driverId: t.driverId,
+      pickupZone: t.pickupZone || null,
+      dropZone: t.dropZone || null,
+      feeBirr: t.feeBirr || 0,
+      createdAt: t.createdAt,
+      stops: t.orderIds.map((oid) => orderCard(env.state, env.state.orders[oid], { lang: user.lang || "en" })).filter(Boolean),
+    }));
+    return json({ ok: true, trips });
+  }));
+
   // ── channels: USSD gateway (Africa's Talking format) ───────────────────
   router.add("POST", "/api/ussd", wrap(async ({ request, env }) => {
     let body = {};

@@ -22,16 +22,17 @@ deals, faceted catalog, product detail with price-history sparkline and seller t
 cart → checkout (telebirr sandbox / Chapa / cash; multi-item = one bundle payment),
 orders with the state-machine timeline + receipts, grounded assistant chat, honest
 beta voice search, auth and profile. The Node adapter serves the built app at `/`
-(same origin as the API); the v1 landing page lives at `/about`. Built per
-[docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md).
+(same origin as the API); the v1 landing page lives at `/about`. Built from the team brief `01_CUSTOMER_WEB_APP.md` (prompt pack shared with the team).
 
 ## Quickstart (no dependencies, no cloud account needed)
 
 ```bash
-npm start        # serve http://localhost:3000 (storefront, catalog, console, APIs)
+npm start        # serve http://localhost:3000 — ONE origin for every component:
+                 #   / (storefront)  /seller  /admin  /driver  /kiosk  + all APIs
+npm run build:web  # build all five web components (storefront + 4 dashboards/kiosk)
 npm run demo     # 21-step end-to-end run incl. deals, alerts, Chapa, analytics (offline)
 npm run edge     # edge-kiosk demo: offline sales -> signed sync -> conflict handling
-npm test         # 71 tests: core loop, payments, search, dashboards, USSD/SMS, edge
+npm test         # 80 tests: core loop, payments, search, dashboards, USSD/SMS, edge, owner-side integration
 ```
 
 Optional: `cp .env.example .env` and add keys (Telegram bot, Gemini, Chapa) — every key is
@@ -167,16 +168,25 @@ separate deliverable document (Suuq Voice proposal + SDLC blueprint, 4 Dec 2026)
 
 ### Building with us (collaborators & AI agents)
 
-The web UIs and the kiosk app are built by teammates, each from a self-contained brief:
+The web UIs follow the six-brief team split; **v2.2 ships a running owner-side skeleton
+for every component**, so the platform is integrated end-to-end today and each teammate
+extends their piece from a working base. The briefs themselves are shared with the team
+as prompt files (not committed to this repo - ask the owner or another team member).
 
-| Component | Folder | Brief |
-|---|---|---|
-| Shared context (READ FIRST, binding) | — | [docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md](docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md) |
-| Customer web storefront | `web/customer-app/` | [01_CUSTOMER_WEB_APP.md](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md) |
-| Seller dashboard | `web/seller-dashboard/` | [02_SELLER_DASHBOARD.md](docs/TEAMMATE_PROMPTS/02_SELLER_DASHBOARD.md) |
-| Admin panel | `web/admin-panel/` | [03_ADMIN_PANEL.md](docs/TEAMMATE_PROMPTS/03_ADMIN_PANEL.md) |
-| Driver PWA | `web/driver-app/` | [04_DRIVER_PWA.md](docs/TEAMMATE_PROMPTS/04_DRIVER_PWA.md) |
-| Edge kiosk app | `edge/app/` | [05_EDGE_KIOSK_APP.md](docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md) |
+| Component | Folder | Served at | Brief |
+|---|---|---|---|
+| Shared context (READ FIRST, binding) | — | — | `00_SHARED_CONTEXT.md` (prompt file) |
+| Customer web storefront | `web/customer-app/` | `/` | `01_CUSTOMER_WEB_APP.md` |
+| Seller dashboard | `web/seller-dashboard/` | `/seller` | `02_SELLER_DASHBOARD.md` |
+| Admin panel | `web/admin-panel/` | `/admin` | `03_ADMIN_PANEL.md` |
+| Driver PWA | `web/driver-app/` | `/driver` | `04_DRIVER_PWA.md` |
+| Edge kiosk app | `edge/app/` | `/kiosk` | `05_EDGE_KIOSK_APP.md` |
+
+Mount wiring: `src/web/mounts.js` (pure, unit-tested) + the Node adapter's static serving;
+`npm run build:web && npm run stage:static` stages the identical tree for Cloudflare
+Workers Static Assets (see `docs/DEPLOYMENT.md`). Demo logins are seeded automatically:
+seller/driver/admin logins are listed inside each component's README. A live pooled trip
+(`TRP-…`) is seeded so the driver app demo has real content on first boot.
 
 The roadmap (status per phase) is [docs/ROADMAP.md](docs/ROADMAP.md); the edge module
 design is [docs/EDGE_DEVICE.md](docs/EDGE_DEVICE.md).

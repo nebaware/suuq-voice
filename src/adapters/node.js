@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../web/app.js";
 import { initStore } from "../core/store.js";
+import { resolveMount } from "../web/mounts.js";
 
 // Tiny zero-dependency .env loader: reads ./.env (KEY=VALUE lines) and fills any
 // variable the real environment did not already set. Real env vars always win,
@@ -51,7 +52,8 @@ const PORT = parseInt(process.env.PORT || "3000", 10);
 // /api/*, /pay/*, /console, /catalog, the Telegram webhook, etc. are untouched.
 // On Cloudflare Workers the equivalent is the Workers Static Assets binding
 // (see docs/DEPLOYMENT.md) - the handler itself stays identical.
-const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "customer-app", "dist");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const DIST = path.join(ROOT, "web", "customer-app", "dist");
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -67,7 +69,11 @@ const MIME = {
 };
 const SPA_PREFIXES = ["/", "/assets/", "/favicon.svg", "/manifest.webmanifest", "/browse", "/product/", "/store/", "/cart", "/checkout", "/orders", "/login", "/register", "/profile"];
 
+// v2.2: component mounts (/seller /admin /driver /kiosk) resolve FIRST (each app is
+// self-contained under its prefix), then the storefront SPA rules apply to "/*".
 function tryServeStatic(urlPath) {
+  const mount = resolveMount(urlPath, (p) => fs.existsSync(path.join(ROOT, p)));
+  if (mount) return path.join(ROOT, mount.filePath);
   if (!SPA_PREFIXES.some((p) => urlPath === p || (p !== "/" && urlPath.startsWith(p)))) return null;
   const candidate = path.normalize(path.join(DIST, urlPath === "/" ? "index.html" : urlPath));
   if (candidate.startsWith(DIST) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -122,8 +128,8 @@ async function main() {
   await initStore(env);
   const server = http.createServer(async (req, res) => {
     try {
-      // storefront first (static + SPA fallback); everything else: the handler
-      if ((req.method === "GET" || req.method === "HEAD") && fs.existsSync(DIST)) {
+      // component mounts + storefront first (static + SPA fallback); else the handler
+      if (req.method === "GET" || req.method === "HEAD") {
         const urlPath = (req.url || "/").split("?")[0];
         const staticPath = tryServeStatic(urlPath);
         if (staticPath) return serveStatic(res, staticPath, req.method);
