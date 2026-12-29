@@ -174,8 +174,11 @@ design is [docs/EDGE_DEVICE.md](docs/EDGE_DEVICE.md).
 
 ## CI
 
-GitHub Actions runs the full test suite (71 tests) + the offline demo on every push/PR
-(`.github/workflows/ci.yml`).
+The Actions workflow (full test suite + offline demo on every push/PR) is ready at
+[docs/ci/ci.workflow.yml](docs/ci/ci.workflow.yml). It is kept OUT of `.github/` in the
+pushed history because the available PAT lacks the `workflow` scope — enable CI by
+adding that file via the GitHub web UI ("Add file" → rename path to
+`.github/workflows/ci.yml`), or push it with a workflow-scoped token.
 
 ## License
 
