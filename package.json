@@ -9,7 +9,7 @@
     "dev": "node src/adapters/node.js",
     "demo": "node scripts/demo.js",
     "seed": "node scripts/seed.js",
-    "test": "node --test test/extraction.test.js test/orders.test.js test/receipts.test.js test/recommend.test.js test/insights.test.js test/guard.test.js test/chapa.test.js test/loop.test.js"
+    "test": "node --test test/extraction.test.js test/orders.test.js test/receipts.test.js test/recommend.test.js test/insights.test.js test/guard.test.js test/chapa.test.js test/loop.test.js test/phase1.test.js"
   },
   "engines": {
     "node": ">=18"

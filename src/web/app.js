@@ -12,13 +12,13 @@ import { dispatchTrip, driverUpdate } from "../services/deliveries.js";
 import { createPaymentSession, verifyPaymentSignature, handleProviderCallback } from "../services/payments.js";
 import { handleChapaWebhook } from "../services/chapa.js";
 import { buildBulletin } from "../services/bulletin.js";
-import { queryListings, createDirect, listingCard } from "../services/listings.js";
+import { queryListings, createDirect, listingCard, renewSeedListings } from "../services/listings.js";
 import { deals, recommendForBuyer, trending, similar, buyAgain, setRestockAlert, trackView } from "../services/recommend.js";
 import { analytics, mystats, priceStats } from "../services/insights.js";
 import { validateInitData } from "../services/telegram-webapp.js";
 import { ensureUser } from "../services/users.js";
-import { productByAlias } from "../i18n/products.js";
-import { landingPage, catalogPage, payPage, paymentResultPage, miniAppPage } from "./pages.js";
+import { landingPage, catalogPage, payPage, paymentResultPage, miniAppPage, searchPage, sellerProfilePage, dashboardPage } from "./pages.js";
+import { sellerDashboard, adjustStock, smartSearch, paymentMode, handleSms, handleUssd, trustProfile } from "../services/phase1.js";
 
 export function createApp() {
   const router = createRouter();
@@ -33,6 +33,8 @@ export function createApp() {
       seedListings(env.state, { listingsService: { createDirect: (input) => createDirect(env.state, input) } });
       env.state.seeded = true;
       await saveStore(env);
+    } else if (env.DEMO_MODE === "1" && renewSeedListings(env.state)) {
+      await saveStore(env);
     }
     env.outbox = env.outbox || [];
     return fn({ request, env, params, url });
@@ -40,7 +42,9 @@ export function createApp() {
 
   // ── health & landing ─────────────────────────────────────────────────
   router.add("GET", "/", wrap(({ env }) => landingPage(env)));
-  router.add("GET", "/health", wrap(() => json({ ok: true, service: "suuq-voice", time: new Date().toISOString() })));
+  const health = () => json({ ok: true, service: "suuq-voice", time: new Date().toISOString() });
+  router.add("GET", "/health", wrap(health));
+  router.add("GET", "/api/health", wrap(health));
   router.add("GET", "/stats", wrap(({ env }) => stats(env)));
   router.add("GET", "/api/stats", wrap(({ env }) => stats(env)));
 
@@ -178,28 +182,56 @@ export function createApp() {
     const lang = url.searchParams.get("lang") || "am";
     return json({ ok: true, trending: trending(env.state, { market: url.searchParams.get("market"), limit: 8 }) });
   }));
+  router.add("GET", "/search", wrap(({ url, env }) => searchPage(env, {
+    q: url.searchParams.get("q") || "",
+    lang: url.searchParams.get("lang") || "en",
+    market: url.searchParams.get("market"),
+    maxPrice: url.searchParams.get("maxprice"),
+  })));
+  router.add("GET", "/seller/:id", wrap(({ params, env }) => sellerProfilePage(env, params.id)));
+  router.add("GET", "/dashboard", wrap(({ url, env }) => dashboardPage(env, url.searchParams.get("user") || "u-chaltu")));
+  router.add("GET", "/api/seller/:id", wrap(({ params, env }) => {
+    const profile = trustProfile(env.state, params.id);
+    return profile ? json({ ok: true, profile }) : json({ ok: false, error: "unknown user" }, 404);
+  }));
+  router.add("GET", "/api/dashboard", wrap(({ url, env }) => {
+    const userId = url.searchParams.get("user");
+    if (!userId) return json({ ok: false, error: "user required" }, 400);
+    return json({ ok: true, dashboard: sellerDashboard(env.state, userId) });
+  }));
+  router.add("POST", "/api/inventory", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const updated = adjustStock(env.state, { listingId: body.listingId, sellerId: body.sellerId, quantity: body.quantity });
+    audit(env.state, { actorId: body.sellerId, action: "stock_adjusted", detail: body.listingId + " -> " + updated.quantity });
+    await saveStore(env);
+    return json({ ok: true, listing: updated });
+  }));
+  router.add("GET", "/api/payments/mode", wrap(({ env }) => json({ ok: true, mode: paymentMode(env) })));
+  router.add("POST", "/sms", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const result = handleSms(env.state, { userId: body.userId, text: body.text });
+    return json(result, result.ok ? 200 : 400);
+  }));
+  router.add("POST", "/ussd", wrap(async ({ request, env }) => {
+    const body = await readJson(request);
+    const result = handleUssd(env.state, { text: body.text || "", userId: body.userId || null });
+    return json(result, result.ok ? 200 : 400);
+  }));
+
   router.add("GET", "/api/search", wrap(({ url, env }) => {
-    const lang = url.searchParams.get("lang") || "am";
-    const q = (url.searchParams.get("q") || "").toLowerCase();
-    const maxPrice = parseFloat(url.searchParams.get("maxprice") || "");
+    const q = url.searchParams.get("q") || "";
     const market = url.searchParams.get("market");
-    if (!q && !market && isNaN(maxPrice)) return json({ ok: false, error: "provide q, market or maxprice" }, 400);
-    const product = productByAlias(q);
-    let results = queryListings(env.state, { market, product: product ? product.code : null });
-    if (!product && q) {
-      results = results.filter((l) =>
-        Object.values(l.titles).some((tt) => tt.toLowerCase().includes(q)) ||
-        (env.state.users[l.sellerId] || {}).name?.toLowerCase().includes(q)
-      );
-    }
-    if (!isNaN(maxPrice)) results = results.filter((l) => l.unitPriceBirr <= maxPrice);
-    const scored = recommendForBuyer(env.state, { market, product: product ? product.code : null, limit: 10 })
-      .filter(({ listing }) => results.some((r) => r.id === listing.id));
-    const merged = results.map((l) => {
-      const s = scored.find((x) => x.listing.id === l.id);
-      return { listing: l, score: s ? s.score : 0, reasons: s ? s.reasons : [] };
+    const maxPrice = url.searchParams.get("maxprice");
+    if (!q && !market && !maxPrice) return json({ ok: false, error: "provide q, market or maxprice" }, 400);
+    const results = smartSearch(env.state, {
+      q,
+      market,
+      maxPrice,
+      lang: url.searchParams.get("lang") || "am",
+      minTrust: url.searchParams.get("mintrust") || 0,
+      limit: 10,
     });
-    return json({ ok: true, results: scoredOut(env, lang, merged).slice(0, 10) });
+    return json({ ok: true, results });
   }));
   router.add("GET", "/api/price-history", wrap(({ url, env }) => {
     const market = url.searchParams.get("market") || "ashewa";

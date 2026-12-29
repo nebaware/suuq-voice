@@ -5,6 +5,7 @@ import { html } from "../core/router.js";
 import { queryListings, remainingQty, listingCard } from "../services/listings.js";
 import { sellerAverageRating } from "../services/users.js";
 import { MARKETS } from "../i18n/products.js";
+import { sellerDashboard, smartSearch, trustProfile } from "../services/phase1.js";
 
 const STYLE = `
   :root { --ink:#1A2330; --accent:#D4875A; --line:#DDD0C8; --surface:#F8F0EB; }
@@ -29,6 +30,16 @@ const STYLE = `
   @media (max-width: 640px) { .wrap { padding: 16px 10px 40px; } th, td { padding:6px 6px; } }
 `;
 
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function buyersOf(state) {
+  return Object.values(state.users).filter((u) => u.role === "buyer" || u.role === "agent");
+}
+
 function page(title, body, cacheSeconds = 0) {
   const headers = cacheSeconds
     ? { "cache-control": `public, max-age=${cacheSeconds}` } // edge/CDN cacheable (bandwidth lesson)
@@ -51,12 +62,12 @@ export function landingPage(env) {
       <ol>
         <li>A vendor sends a <b>voice note</b> in Afaan Oromo, Amharic or Somali.</li>
         <li>The AI builds a structured listing - the vendor confirms with one tap.</li>
-        <li>It publishes in <b>three languages</b> at once; buyers reserve and pay via telebirr (sandbox) or cash.</li>
+        <li>It publishes in <b>three languages</b> at once. Buyers reserve from the <a href="/catalog">catalog</a> or the <a href="/app">storefront</a>, then pay via telebirr, Chapa, or cash.</li>
         <li>One bajaj trip delivers bundled orders; a <b>verifiable digital receipt</b> replaces screenshot fraud.</li>
         <li>Ratings and a hash-chained ledger build the vendor's trade record.</li>
       </ol>
     </div>
-    <p><a class="btn" href="/app">Open the storefront app</a> &nbsp; <a href="/catalog">catalog</a> · <a href="/api/health">health</a> · <a href="/api/stats">stats</a></p>
+    <p><a class="btn" href="/app">Open the storefront app</a> &nbsp; <a href="/catalog">catalog</a> · <a href="/search?q=mango">search</a> · <a href="/dashboard?user=u-chaltu">seller dashboard</a> · <a href="/api/health">health</a></p>
     <p class="muted">Final project for "Recent Topics of Software Engineering" - group theme: Serverless and Edge Computing. See docs/SERVERLESS_EDGE.md in the repository for the concept mapping.</p>
   `);
 }
@@ -74,8 +85,12 @@ export function miniAppPage(env) {
       <button class="btn" data-tab="trending" style="background:#fff;color:#2B5473;border:1px solid var(--line)">📈 Trending</button>
       <button class="btn" data-tab="foryou" style="background:#fff;color:#2B5473;border:1px solid var(--line)">🎯 For you</button>
     </div>
+    <p>
+      <label>Buyer <select id="buyer"><option value="u-yusuf">Yusuf (buyer)</option><option value="u-muna">Muna (agent)</option></select></label>
+      <label>Pay <select id="method"><option value="telebirr_mock">telebirr sandbox</option><option value="chapa">Chapa sandbox</option><option value="cash">Cash on pickup</option></select></label>
+    </p>
     <div id="list"><p class="muted">Loading…</p></div>
-    <p class="muted">Tap a listing to reserve it in the chat: open the bot and press the matching listing button.</p>
+    <p class="muted" id="note">Reserve locks stock for 60 minutes. Sandbox payments do not move real money.</p>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script>
     (function () {
@@ -96,13 +111,36 @@ export function miniAppPage(env) {
             ? (data.trending || []).map(function (r) { return "<div class='card'><b>" + r.product + "</b> · " + r.market + "<br><span class='muted'>👁 " + r.views + " views · 🛒 " + r.orders + " orders</span></div>"; }).join("")
             : (data.deals || data.recommendations || data.listings || []).map(function (d) {
                 var why = (d.reasons || []).map(function (r) { return r.key.replace("reason", ""); }).join(" · ");
-                return "<div class='card'><b>" + (d.title || d.product) + "</b><br><span class='muted'>" +
+                var title = d.title || (d.titles && d.titles.en) || d.productCode || d.product || d.id;
+                var buy = d.id && d.status !== "trending"
+                  ? "<p><button class='btn buy' data-id='" + d.id + "'>Reserve 1 " + (d.unit || "kg") + "</button></p>"
+                  : "";
+                return "<div class='card'><b>" + title + "</b><br><span class='muted'>" +
                   (d.score ? Math.round(d.score * 100) + "% match " : "") + (why ? "· " + why : "") +
-                  " · " + (d.seller || "") + (d.market ? " · " + d.market : "") + "</span></div>";
+                  " · " + (d.seller || d.sellerId || "") + (d.market || d.location ? " · " + (d.market || d.location) : "") +
+                  (d.unitPriceBirr ? " · " + d.unitPriceBirr + " birr" : "") + "</span>" + buy + "</div>";
               }).join("");
           list.innerHTML = items || "<p class='muted'>Nothing here yet.</p>";
         } catch (e) { list.innerHTML = "<p class='muted'>Could not load: " + e + "</p>"; }
       }
+      document.getElementById("list").addEventListener("click", function (ev) {
+        var b = ev.target.closest("button.buy");
+        if (!b) return;
+        b.disabled = true;
+        fetch("/api/checkout", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            listingId: b.dataset.id,
+            buyerId: document.getElementById("buyer").value,
+            qty: 1,
+            method: document.getElementById("method").value
+          })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) { b.disabled = false; document.getElementById("note").textContent = d.error || "Could not reserve"; return; }
+          location.href = d.payUrl || d.orderUrl;
+        }).catch(function (e) { b.disabled = false; document.getElementById("note").textContent = String(e); });
+      });
       document.getElementById("tabs").addEventListener("click", function (ev) {
         var b = ev.target.closest("button[data-tab]");
         if (b) {
@@ -175,6 +213,56 @@ export function payPage(env, session) {
       <input type="hidden" name="result" value="success">
       <button class="btn" type="submit">✅ Approve payment (sandbox)</button>
     </form>
+  `);
+}
+
+export function searchPage(env, { q = "", lang = "en", market = null, maxPrice = null } = {}) {
+  const results = smartSearch(env.state, { q, lang, market, maxPrice, limit: 12 });
+  const cards = results.map((row) => `<div class="card"><b>${esc(row.title)}</b><br>
+    <span class="muted">${esc(row.seller)} · trust ${row.trust} (${esc(row.tier)}) · score ${row.score} · <a href="/seller/${esc(row.sellerId)}">${esc(row.sellerId)}</a></span></div>`).join("")
+    || `<p>No matches. Try mango, ashewa, or "tomato under 50".</p>`;
+  return page("Search", `
+    <h1>Search <span class="badge">smart</span></h1>
+    <form method="GET" action="/search">
+      <input name="q" value="${esc(q)}" placeholder="mango ashewa under 70" style="padding:10px;width:min(100%,420px);border:1px solid var(--line);border-radius:8px">
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <p class="muted">${results.length} result(s). Ranking uses price, seller rating, freshness, stock, and trust.</p>
+    ${cards}
+  `);
+}
+
+export function sellerProfilePage(env, userId) {
+  const profile = trustProfile(env.state, userId);
+  if (!profile) return page("Seller", `<h1>Unknown seller</h1>`, 0);
+  const listings = smartSearch(env.state, { q: profile.name, limit: 12, lang: profile.lang || "en" })
+    .filter((row) => row.sellerId === userId);
+  const cards = listings.map((row) => `<div class="card"><b>${esc(row.title)}</b></div>`).join("") || `<p>No active listings.</p>`;
+  return page(profile.name, `
+    <h1>${esc(profile.name)} <span class="badge">${esc(profile.tier)} · ${profile.score}</span></h1>
+    <p class="tag">${esc(profile.role)} · ${esc(profile.handle || profile.userId)} · rating ${profile.rating ?? "—"} from ${profile.reviews} review(s) · ${profile.sales} completed sale(s)</p>
+    <p><a href="/dashboard?user=${esc(profile.userId)}">Open dashboard</a> · <a href="/search">search</a></p>
+    ${cards}
+  `);
+}
+
+export function dashboardPage(env, userId) {
+  let dash;
+  try {
+    dash = sellerDashboard(env.state, userId);
+  } catch {
+    return page("Dashboard", `<h1>Unknown user</h1><p>Try <a href="/dashboard?user=u-chaltu">Chaltu</a> or <a href="/dashboard?user=u-kedir">Kedir</a>.</p>`);
+  }
+  const rows = dash.inventory.map((row) => `<tr><td>${esc(row.id)}</td><td>${esc(row.product)}</td><td>${esc(row.market)}</td><td>${row.price}</td><td>${row.remaining}${esc(row.unit)}</td><td>${row.low ? "low" : esc(row.status)}</td></tr>`).join("");
+  return page("Seller dashboard", `
+    <h1>${esc(dash.trust.name)} <span class="badge">${esc(dash.trust.tier)} ${dash.trust.score}</span></h1>
+    <div class="card">
+      <b>Trade</b>
+      <p>Earned ${dash.stats.earnedBirr} birr · spent ${dash.stats.spentBirr} birr · sales ${dash.stats.ordersAsSeller} · buys ${dash.stats.ordersAsBuyer}</p>
+      <p class="muted">Low-stock listings: ${dash.lowStock}. SMS: <code>DASH ${esc(userId)}</code>. USSD: dial and choose 3.</p>
+    </div>
+    <div class="overflow-x"><table><tr><th>Listing</th><th>Product</th><th>Market</th><th>Price</th><th>Left</th><th>Status</th></tr>${rows}</table></div>
+    <p><a href="/seller/${esc(userId)}">Public profile</a> · <a href="/dashboard?user=u-chaltu">Chaltu</a> · <a href="/dashboard?user=u-kedir">Kedir</a></p>
   `);
 }
 

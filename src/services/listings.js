@@ -77,6 +77,21 @@ export function sweepListings(state) {
   }
 }
 
+// Demo seed listings expire after 48 hours. In DEMO_MODE, renew them so a laptop
+// left running past the weekend still has a catalog to search.
+export function renewSeedListings(state) {
+  const horizon = new Date(Date.now() + LISTING_TTL_HOURS * 3600 * 1000).toISOString();
+  let renewed = 0;
+  for (const listing of Object.values(state.listings)) {
+    if (!listing.provenance || listing.provenance.extractor !== "seed") continue;
+    if (listing.status !== "expired" && new Date(listing.expiresAt).getTime() >= Date.now()) continue;
+    listing.status = "active";
+    listing.expiresAt = horizon;
+    renewed += 1;
+  }
+  return renewed;
+}
+
 export function queryListings(state, { market = null, product = null } = {}) {
   sweepListings(state);
   return Object.values(state.listings)

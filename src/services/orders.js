@@ -68,6 +68,23 @@ export function transition(state, orderId, to, actorId, onBehalfOf = null) {
   return o;
 }
 
+// Buyer or seller can release a lock before money moves. Paid orders stay on the
+// receipt path; stock goes back to the listing immediately.
+export function cancelReservation(state, { orderId, actorId }) {
+  const o = state.orders[orderId];
+  if (!o) throw new Error("order not found: " + orderId);
+  if (actorId !== o.buyerId && actorId !== o.sellerId && actorId !== "system") {
+    throw new Error("only the buyer or seller can cancel " + orderId);
+  }
+  if (o.status !== "reserved" && o.status !== "awaiting_pickup") {
+    throw new Error("order cannot be cancelled: " + orderId + " (" + o.status + ")");
+  }
+  transition(state, orderId, "cancelled", actorId);
+  const l = state.listings[o.listingId];
+  if (l) l.soldQty = Math.max(0, (l.soldQty || 0) - o.quantity);
+  return o;
+}
+
 export function sweepOrders(state) {
   const now = Date.now();
   for (const o of Object.values(state.orders)) {
