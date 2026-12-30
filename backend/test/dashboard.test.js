@@ -48,6 +48,25 @@ test("seller dashboard: summary analytics reflect the seeded trade history", asy
   assert.ok(s.badges.some((b) => b.code === "boosted"));
 });
 
+test("seller dashboard low-stock alerts use an exact 20 percent threshold", async () => {
+  const { call, login, state } = await boot();
+  const tok = await login("+251911000002");
+  state.listings["threshold-low-stock"] = {
+    id: "threshold-low-stock", sellerId: "u-chaltu", productCode: "potato",
+    quantity: 10, soldQty: 8, unit: "kg", status: "active",
+  };
+  state.listings["above-threshold-stock"] = {
+    id: "above-threshold-stock", sellerId: "u-chaltu", productCode: "mango",
+    quantity: 5, soldQty: 3, unit: "kg", status: "active",
+  };
+
+  const res = await call("GET", "/api/v1/seller/summary?days=14", null, { authorization: "Bearer " + tok });
+  assert.equal(res.status, 200);
+  const lowStockIds = res.data.summary.lowStock.map((listing) => listing.id);
+  assert.ok(lowStockIds.includes("threshold-low-stock"));
+  assert.ok(!lowStockIds.includes("above-threshold-stock"));
+});
+
 test("seller listings: AI-draft from text -> confirm -> edit price -> pause/resume", async () => {
   const { call, login, state } = await boot();
   const tok = await login("+251911000002"); // Chaltu

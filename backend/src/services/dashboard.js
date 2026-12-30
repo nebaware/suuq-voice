@@ -50,7 +50,7 @@ export function sellerAnalytics(state, sellerId, { days = 14 } = {}) {
   const lowStock = listings
     .filter((l) => l.status === "active")
     .map((l) => ({ id: l.id, product: l.productCode, remaining: remainingQty(l), unit: l.unit, quantity: l.quantity }))
-    .filter((x) => x.remaining <= Math.max(2, Math.ceil(x.quantity * 0.2)));
+    .filter((x) => x.remaining <= x.quantity * 0.2);
 
   const views = listings
     .filter((l) => l.status === "active")

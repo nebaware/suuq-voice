@@ -42,6 +42,13 @@ a { color: var(--brand); text-decoration: none; }
 .card h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .kpi .num { font-size: 1.5rem; font-weight: 700; margin-top: 2px; }
 .kpi .sub { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+.sales-trend.up { color: var(--ok); }
+.sales-trend.down { color: var(--err); }
+.sales-trend.flat { color: var(--muted); }
+.kpi-statuses, .badge-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.disputes-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.disputes-link.attention { background: #fdf0dd; border-color: #f3d5ae; }
+.chart-dates { display: flex; justify-content: space-between; color: var(--muted); font-size: .76rem; }
 
 .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 13px; border-radius: 10px; cursor: pointer; font: inherit; }
 .btn:hover { border-color: var(--brand); color: var(--brand); }

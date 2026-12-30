@@ -32,7 +32,7 @@ export default function App() {
 
   if (!user || user === "anon") return <LoginGate onLogin={setUser} />;
   const views = {
-    dashboard: { el: <Summary me={user} toast={toast} />, label: t("navDashboard") },
+    dashboard: { el: <Summary onNavigate={setView} />, label: t("navDashboard") },
     products: { el: <Products me={user} toast={toast} />, label: t("navProducts") },
     orders: { el: <Orders me={user} toast={toast} />, label: t("navOrders") },
     report: { el: <Report me={user} />, label: t("navReport") },
