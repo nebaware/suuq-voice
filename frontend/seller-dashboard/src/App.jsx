@@ -6,6 +6,7 @@ import { useLang } from "./i18n.js";
 import { Loading, useToast, LangPicker } from "./ui.jsx";
 import Login from "./Login.jsx";
 import Summary from "./screens/Summary.jsx";
+import Inventory from "./screens/Inventory.jsx";
 import Products from "./screens/Products.jsx";
 import Orders from "./screens/Orders.jsx";
 import Report from "./screens/Report.jsx";
@@ -33,6 +34,7 @@ export default function App() {
   if (!user || user === "anon") return <LoginGate onLogin={setUser} />;
   const views = {
     dashboard: { el: <Summary onNavigate={setView} />, label: t("navDashboard") },
+    inventory: { el: <Inventory />, label: t("navInventory") },
     products: { el: <Products me={user} toast={toast} />, label: t("navProducts") },
     orders: { el: <Orders me={user} toast={toast} />, label: t("navOrders") },
     report: { el: <Report me={user} />, label: t("navReport") },
