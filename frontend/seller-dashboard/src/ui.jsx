@@ -95,12 +95,13 @@ export function useToast() {
 }
 
 export function LangPicker({ lang, setLang }) {
-  const names = { en: "EN", am: "AM", orm: "ORM", som: "SOM" };
+  const names = { en: "🇬🇧 English", am: "🇪🇹 አማርኛ", orm: "🇪🇹 Afaan Oromoo", som: "🇸🇴 Soomaali" };
   return (
-    <div className="tabs" style={{ marginBottom: 0 }}>
-      {["en", "am", "orm", "som"].map((c) => (
-        <button key={c} className={c === lang ? "on" : ""} onClick={() => setLang(c)} title={c}>{names[c]}</button>
-      ))}
-    </div>
+    <label className="language-picker">
+      <span className="small muted">Language</span>
+      <select aria-label="Language" value={lang} onChange={(event) => setLang(event.target.value)}>
+        {Object.entries(names).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+      </select>
+    </label>
   );
 }

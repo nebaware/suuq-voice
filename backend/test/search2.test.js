@@ -101,6 +101,7 @@ test("categories and markets endpoints expose the full dictionary", async () => 
   const cats = (await call("GET", "/api/v1/categories")).data.categories;
   assert.ok(cats.length >= 6);
   assert.ok(cats.some((c) => c.code === "electronics" && c.listings > 0));
+  assert.ok(cats.some((c) => c.code === "produce" && c.products.some((p) => p.code === "mango")));
   const markets = (await call("GET", "/api/v1/markets")).data.markets;
   assert.ok(markets.some((m) => m.code === "ashewa" && m.name.am));
 });
