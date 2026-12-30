@@ -13,6 +13,7 @@ export const LANGS = [
 
 const dict = {
   navDashboard: { en: "Dashboard", am: "ዳሽቦርድ", orm: "Daashiboodii", som: "Shaxda guud" },
+  navInventory: { en: "Inventory", am: "ክምችት", orm: "Kuusaa", som: "Kaydka" },
   navProducts: { en: "Products", am: "እቃዎች", orm: "Faayamoota", som: "Badeecadaha" },
   navOrders: { en: "Orders", am: "ትዕዛዞች", orm: "Ajajajoota", som: "Dalabyooyinka" },
   navReport: { en: "Sales report", am: "የሽያጭ ሪፖርት", orm: "Gabaasa gurguddaa", som: "Warbixin iibka" },
