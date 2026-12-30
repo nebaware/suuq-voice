@@ -1,11 +1,12 @@
 // Edge Kiosk local UI - owner-side skeleton (v2.2). Team 05 extends this per
 // docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md. The kiosk keeps working when the
 // internet is down: sales queue locally and sync as signed batches later.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "./i18n.js";
-import { Card, Badge, Loading, Empty, ErrorBox, useToast } from "./ui.jsx";
+import { Card, Badge, Empty } from "./ui.jsx";
 import { signHex } from "./edge-sign.js";
 import { getJson, postJson } from "./net.js";
+import { applySyncResults, localRemaining, pendingSales, saleStatus } from "./queue.js";
 
 const DEV_KEY = "sv_kiosk_device";
 const QUEUE_KEY = "sv_kiosk_queue";
@@ -20,8 +21,9 @@ export default function App() {
   const [catalog, setCatalog] = useState(() => load(CATALOG_KEY, [])); // last known cloud truth
   const [queue, setQueue] = useState(() => load(QUEUE_KEY, [])); // offline sale events
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
-  const [conflicts, setConflicts] = useState([]);
-  const [toast, toastNode] = useToast();
+  const syncing = useRef(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState("");
 
   useEffect(() => {
     const up = () => setOnline(true);
@@ -31,50 +33,49 @@ export default function App() {
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
   }, []);
 
-  // Local remaining = cloud truth minus everything queued while offline.
-  const remainingOf = useCallback((l) => {
-    const queuedDelta = queue.filter((e) => e.listingId === l.id).reduce((a, e) => a + e.delta, 0);
-    return Math.max(0, (l.remaining ?? l.quantity ?? 0) - queuedDelta);
-  }, [queue]);
+  const remainingOf = (listing) => localRemaining(listing, queue);
 
   const pullCatalog = useCallback(async () => {
     if (!device) return;
     const sig = await signHex(device.secret, device.id + "|catalog|" + (device.market || ""));
-    try {
-      const r = await getJson("/api/edge/catalog?deviceId=" + encodeURIComponent(device.id) + "&market=" + encodeURIComponent(device.market || "") + "&signature=" + sig);
-      setCatalog(r.listings || []);
-      save(CATALOG_KEY, r.listings || []);
-    } catch { /* offline: the cached catalog on this device keeps the stall selling */ }
+    const r = await getJson("/api/edge/catalog?deviceId=" + encodeURIComponent(device.id) + "&market=" + encodeURIComponent(device.market || "") + "&signature=" + sig);
+    setCatalog(r.listings || []);
+    save(CATALOG_KEY, r.listings || []);
   }, [device]);
 
   const sync = useCallback(async () => {
-    if (!device || !queue.length || !navigator.onLine) return;
-    const base = [device.id, ...queue.map((e) => e.eventId + ":" + e.listingId + ":" + e.delta + ":" + (e.baseVersion || 0))].join("|");
-    const signature = await signHex(device.secret, base);
+    const pending = pendingSales(queue);
+    if (!device || !pending.length || !navigator.onLine || syncing.current) return;
+    syncing.current = true;
+    setIsSyncing(true);
+    setSyncError("");
     try {
-      const results = await postJson("/api/edge/sync", { deviceId: device.id, events: queue, signature });
-      const arr = results.results || [];
-      const bad = arr.filter((r) => r.status === "conflict" || r.status === "error");
-      const applied = arr.filter((r) => r.status === "applied").length;
-      const dup = arr.filter((r) => r.status === "duplicate").length;
-      const badIds = new Set(bad.map((r) => r.eventId));
-      setQueue((q) => { const rest = q.filter((e) => !badIds.has(e.eventId)); save(QUEUE_KEY, rest); return rest; });
-      setConflicts(bad);
-      if (applied || dup) toast(applied + " synced" + (dup ? ", " + dup + " already known" : ""));
-      if (bad.length) toast(bad.length + " conflict(s) - re-enter against the fresh catalog");
-      pullCatalog(); // refresh cloud truth (also resolves local remaining)
-    } catch { /* stay offline; queue is durable on this device */ }
-  }, [device, queue, pullCatalog, toast]);
+      const base = [device.id, ...pending.map((e) => e.eventId + ":" + e.listingId + ":" + e.delta + ":" + (e.baseVersion || 0))].join("|");
+      const signature = await signHex(device.secret, base);
+      const response = await postJson("/api/edge/sync", { deviceId: device.id, events: pending, signature });
+      // Keep events pending if the refresh fails. Retrying the same IDs is safe.
+      await pullCatalog();
+      setQueue((current) => {
+        const next = applySyncResults(current, response.results || []);
+        save(QUEUE_KEY, next);
+        return next;
+      });
+    } catch (error) {
+      setSyncError(error.message || "Sync failed. Your sales are still saved on this device.");
+    } finally {
+      syncing.current = false;
+      setIsSyncing(false);
+    }
+  }, [device, queue, pullCatalog]);
 
-  // Auto-sync when connectivity returns.
-  useEffect(() => { if (online && device && queue.length) sync(); }, [online]); // eslint-disable-line
-
-  useEffect(() => { if (device) pullCatalog(); }, [device]); // eslint-disable-line
+  useEffect(() => { if (online && device) sync(); }, [online]); // eslint-disable-line
+  useEffect(() => {
+    if (device) pullCatalog().catch(() => { /* Keep the cached catalog offline. */ });
+  }, [device, pullCatalog]);
 
   const recordSale = (l) => {
-    const ev = { eventId: "ev-" + Date.now() + "-" + Math.random().toString(16).slice(2, 8), listingId: l.id, delta: 1, baseVersion: l.version || 1, ts: Date.now() };
+    const ev = { eventId: "ev-" + Date.now() + "-" + Math.random().toString(16).slice(2, 8), listingId: l.id, delta: 1, status: "pending", baseVersion: l.version || 1, ts: Date.now() };
     setQueue((q) => { const next = [...q, ev]; save(QUEUE_KEY, next); return next; });
-    toast("Recorded: 1 x " + (l.product) + " - will sync" + (online ? " now" : " when back online"));
   };
 
   if (!device) return <Enroll onEnroll={(d) => { save(DEV_KEY, d); setDevice(d); }} />;
@@ -85,9 +86,8 @@ export default function App() {
         <h1>{t("kioskTitle")} <Badge tone="dim">{device.id}</Badge></h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <Badge tone={online ? "ok" : "err"}>{online ? "online" : "offline - selling continues"}</Badge>
-          <Badge tone={queue.length ? "warn" : "dim"}>{queue.length} {t("queued")}</Badge>
-          <button className="btn primary" onClick={sync} disabled={!online || !queue.length}>{t("sync")}</button>
-          <button className="btn" onClick={() => { save(DEV_KEY, null); save(QUEUE_KEY, []); setDevice(null); setQueue([]); }}>Reset device</button>
+          <Badge tone={queue.length ? "warn" : "dim"}>{pendingSales(queue).length} {t("queued")}</Badge>
+          <button className="btn primary" onClick={sync} disabled={!online || !pendingSales(queue).length || isSyncing}>{isSyncing ? "Syncing…" : t("sync")}</button>
           <div className="tabs" style={{ marginBottom: 0 }}>
             {["en", "am", "orm", "som"].map((c) => (
               <button key={c} className={c === lang ? "on" : ""} onClick={() => setLang(c)}>{c.toUpperCase()}</button>
@@ -96,10 +96,10 @@ export default function App() {
         </div>
       </div>
 
-      {conflicts.length > 0 && (
-        <div className="banner err">
-          Conflict policy: the cloud is authoritative. {conflicts.length} event(s) were rejected (stale base version). They stay visible here until re-entered against the fresh catalog below.
-          <button className="btn sm" style={{ marginLeft: 10 }} onClick={() => setConflicts([])}>acknowledge</button>
+      {syncError && <div className="banner err" role="alert">{syncError}</div>}
+      {queue.some((event) => saleStatus(event) === "conflict") && (
+        <div className="banner warn" role="status">
+          A sale needs review because the cloud inventory changed. The original sale is retained locally.
         </div>
       )}
 
@@ -123,7 +123,6 @@ export default function App() {
           </div>
         )}
       </Card>
-      {toastNode}
     </div>
   );
 }
