@@ -192,7 +192,7 @@ Uncomment the `[assets]` block in `backend/wrangler.toml` (it points at `dist-st
 edge cache, which is exactly the "serve UI from the edge, compute at the edge" story.
 
 ### Web dashboards (teammates)
-- Contract: `docs/openapi.yaml`. Briefs: `docs/TEAMMATE_PROMPTS/` (in-repo since v3.0).
+- Contract: `docs/openapi.yaml`. Briefs: shared privately per component by the owner.
 - Set `AUTH_SECRET` to a strong random value per deployment (rotating it revokes all
   web sessions — cheap and safe).
 - CORS: same-origin via the dev proxy in production serve the built apps from the same

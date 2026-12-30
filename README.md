@@ -18,9 +18,10 @@ kiosk inventory sync**.
 
 **v3.0** reorganizes the repository into **two top-level folders** — `backend/` (the
 zero-dependency serverless API, owner-only) and `frontend/` (one folder per component
-owner) — and commits the teammate task pack to `docs/TEAMMATE_PROMPTS/`. The ownership
-rule is now structural: collaborators work inside their own `frontend/<component>/`
-folder and never touch `backend/`, the API contract, or the storefront.
+owner). The ownership rule is now structural: collaborators work inside their own
+`frontend/<component>/` folder and never touch `backend/`, the API contract, or the
+storefront. Teammate task briefs are shared privately per component by the owner
+(deliberately not committed to this repo).
 
 **v2.1** ships the customer web storefront itself: `frontend/customer-app/` (React 18 + Vite,
 CSS Modules, four-language UI dictionary en/am/orm/som) — home with live categories &
@@ -195,17 +196,17 @@ separate deliverable document (Suuq Voice proposal + SDLC blueprint, 4 Dec 2026)
 
 The web UIs follow the six-brief team split; **v2.2 ships a running owner-side skeleton
 for every component**, so the platform is integrated end-to-end today and each teammate
-extends their piece from a working base. Since v3.0 the briefs live IN THE REPO at
-[docs/TEAMMATE_PROMPTS/](docs/TEAMMATE_PROMPTS/) — start with `START_HERE.md`.
+extends their piece from a working base. The task briefs are shared privately per
+component by the project owner — they are deliberately NOT committed to this repo.
 
 | Component | Owner | Folder | Served at | Brief |
 |---|---|---|---|---|
-| Shared context (READ FIRST, binding) | everyone | — | — | [`00_SHARED_CONTEXT.md`](docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md) |
-| Customer web storefront | **project owner** (complete, read-only for teammates) | `frontend/customer-app/` | `/` | [`01_CUSTOMER_WEB_APP.md`](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md) |
-| Seller dashboard | teammate 02 | `frontend/seller-dashboard/` | `/seller` | [`02_SELLER_DASHBOARD.md`](docs/TEAMMATE_PROMPTS/02_SELLER_DASHBOARD.md) |
-| Admin panel | teammate 03 | `frontend/admin-panel/` | `/admin` | [`03_ADMIN_PANEL.md`](docs/TEAMMATE_PROMPTS/03_ADMIN_PANEL.md) |
-| Driver PWA | teammate 04 | `frontend/driver-app/` | `/driver` | [`04_DRIVER_PWA.md`](docs/TEAMMATE_PROMPTS/04_DRIVER_PWA.md) |
-| Edge kiosk app | teammate 05 | `frontend/edge-kiosk/` | `/kiosk` | [`05_EDGE_KIOSK_APP.md`](docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md) |
+| Shared context (READ FIRST, binding) | everyone | — | — | `00_SHARED_CONTEXT.md` (shared by the owner) |
+| Customer web storefront | **project owner** (complete, read-only for teammates) | `frontend/customer-app/` | `/` | `01_CUSTOMER_WEB_APP.md` (owner only) |
+| Seller dashboard | teammate 02 | `frontend/seller-dashboard/` | `/seller` | `02_SELLER_DASHBOARD.md` |
+| Admin panel | teammate 03 | `frontend/admin-panel/` | `/admin` | `03_ADMIN_PANEL.md` |
+| Driver PWA | teammate 04 | `frontend/driver-app/` | `/driver` | `04_DRIVER_PWA.md` |
+| Edge kiosk app | teammate 05 | `frontend/edge-kiosk/` | `/kiosk` | `05_EDGE_KIOSK_APP.md` |
 
 **Owner-only (every teammate hands off):** `backend/` · `frontend/customer-app/` ·
 `docs/openapi.yaml` · root `package.json`, `Dockerfile`, `scripts/`. Need a backend

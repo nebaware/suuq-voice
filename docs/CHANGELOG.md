@@ -14,9 +14,10 @@ endpoints, same 80 green tests — only paths moved:
 - **Ownership made structural**: teammates work only inside their own
   `frontend/<component>/` folder; `backend/`, `docs/openapi.yaml`, the storefront, root
   `package.json`, `Dockerfile` and `scripts/` are owner-only (backend changes via Issues).
-- **Teammate task pack committed to the repo** at `docs/TEAMMATE_PROMPTS/` (00 shared
-  context + briefs 01–05 + START_HERE) with every folder path updated; brief 01 now
-  documents the completed storefront as the owner's reference implementation; brief 04
+- **Teammate task pack regenerated** (00 shared context + briefs 01–05 + START_HERE)
+  with every folder path updated, then distributed as PRIVATE per-component packages
+  (each teammate gets only the shared context + their own brief; the owner's storefront
+  brief is not shared). The pack is deliberately NOT committed to the repo; brief 04
   updated for the live `GET /api/v1/driver/trips` endpoint.
 - Updated: Node adapter (ROOT/DIST resolution, .env path), mounts table, build/stage
   scripts, owner-side tests, Dockerfile + .dockerignore, wrangler assets path
