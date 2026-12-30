@@ -38,7 +38,7 @@ export default function App() {
     products: { el: <Products me={user} toast={toast} />, label: t("navProducts") },
     orders: { el: <Orders me={user} toast={toast} />, label: t("navOrders") },
     report: { el: <Report me={user} />, label: t("navReport") },
-    profile: { el: <Profile me={user} />, label: t("navProfile") },
+    profile: { el: <Profile me={user} onUserUpdated={setUser} setLang={setLang} />, label: t("navProfile") },
   };
 
   return (

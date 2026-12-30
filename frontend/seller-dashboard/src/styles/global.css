@@ -73,6 +73,9 @@ a { color: var(--brand); text-decoration: none; }
 .localized-receipt { margin-top: 18px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .localized-receipt pre { margin: 8px 0 0; white-space: pre-wrap; font: inherit; }
 .dispute-dialog { align-self: center; width: min(460px, calc(100% - 28px)); margin: auto; padding: 22px; border-radius: var(--radius); background: var(--card); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.trust-factors { display: grid; gap: 12px; margin-top: 16px; }
+.trust-factor-label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: .88rem; }
+.plan-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
 
 .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 13px; border-radius: 10px; cursor: pointer; font: inherit; }
 .btn:hover { border-color: var(--brand); color: var(--brand); }
