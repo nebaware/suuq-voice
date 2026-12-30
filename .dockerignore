@@ -3,9 +3,14 @@
 .env
 docs
 scripts
-test
 .github
+backend/test
+backend/wrangler.toml
+backend/schema.sql
+frontend
+dist-static
 Dockerfile
 .dockerignore
-wrangler.toml
-schema.sql
+# Note: `frontend` is excluded (node_modules are heavy). To ship the built UIs
+# with the container, remove `frontend` from this file and uncomment the COPY
+# lines in the Dockerfile - only the small dist/ folders get copied.

@@ -3,9 +3,9 @@
 // demo script (Table 37 of the SDLC blueprint) - and it runs fully offline.
 //   node scripts/demo.js
 
-import { createApp } from "../src/web/app.js";
-import { initStore, saveStore, getState } from "../src/core/store.js";
-import { seedState } from "../src/core/seed.js";
+import { createApp } from "../backend/src/web/app.js";
+import { initStore, saveStore, getState } from "../backend/src/core/store.js";
+import { seedState } from "../backend/src/core/seed.js";
 
 const router = createApp();
 const env = { DEMO_MODE: "1", DRY_RUN: "1", AI_PROVIDER: "rules", CONSOLE_TOKEN: "demo-console", BASE_URL: "http://localhost:3000" };
@@ -33,8 +33,8 @@ const simulate = async (actorId, payload) => {
 };
 
 // 0) Seed listings exist (created via seed.js in production runs)
-import { createDirect } from "../src/services/listings.js";
-import { seedListings } from "../src/core/seed.js";
+import { createDirect } from "../backend/src/services/listings.js";
+import { seedListings } from "../backend/src/core/seed.js";
 seedListings(getState(), { listingsService: { createDirect: (input) => createDirect(getState(), input) } });
 env.state = getState();
 env.state.seeded = true; // wrap() must not seed again on top of the demo's fresh seed

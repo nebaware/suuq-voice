@@ -16,13 +16,38 @@ analytics, trust badges & scores, price suggestions, a grounded AI product assis
 dispute resolution, **USSD + SMS channels for feature phones**, and **offline-first edge
 kiosk inventory sync**.
 
-**v2.1** ships the customer web storefront itself: `web/customer-app/` (React 18 + Vite,
+**v3.0** reorganizes the repository into **two top-level folders** — `backend/` (the
+zero-dependency serverless API, owner-only) and `frontend/` (one folder per component
+owner) — and commits the teammate task pack to `docs/TEAMMATE_PROMPTS/`. The ownership
+rule is now structural: collaborators work inside their own `frontend/<component>/`
+folder and never touch `backend/`, the API contract, or the storefront.
+
+**v2.1** ships the customer web storefront itself: `frontend/customer-app/` (React 18 + Vite,
 CSS Modules, four-language UI dictionary en/am/orm/som) — home with live categories &
 deals, faceted catalog, product detail with price-history sparkline and seller trust,
 cart → checkout (telebirr sandbox / Chapa / cash; multi-item = one bundle payment),
 orders with the state-machine timeline + receipts, grounded assistant chat, honest
 beta voice search, auth and profile. The Node adapter serves the built app at `/`
-(same origin as the API); the v1 landing page lives at `/about`. Built from the team brief `01_CUSTOMER_WEB_APP.md` (prompt pack shared with the team).
+(same origin as the API); the v1 landing page lives at `/about`. The storefront is the
+**project owner's feature** — brief `01_CUSTOMER_WEB_APP.md` documents it as the team's
+reference implementation.
+
+## Repository layout (v3.0)
+
+```
+suuq-voice/
+├── backend/                 ← OWNER-ONLY (API, tests, schema, wrangler)
+│   ├── src/                 # stateless handler: channels, services, ai, core, adapters
+│   ├── test/                # 80 tests (npm test from the root)
+│   ├── schema.sql           # D1/SQLite production schema
+│   └── wrangler.toml        # Cloudflare Workers deploy config
+├── frontend/                ← one folder per component owner
+│   ├── customer-app/        # ★ owner's feature (complete) — read-only for teammates
+│   ├── seller-dashboard/    # teammate 02   ├── admin-panel/   # teammate 03
+│   ├── driver-app/          # teammate 04   └── edge-kiosk/     # teammate 05 (+ client.js)
+├── docs/                    # openapi.yaml contract · TEAMMATE_PROMPTS/ · runbooks
+└── scripts/                 # owner-side build/integration tooling
+```
 
 ## Quickstart (no dependencies, no cloud account needed)
 
@@ -48,7 +73,7 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 | Surface | URL |
 |---|---|
-| **Customer web storefront (v2.1)** | `http://localhost:3000/` (build first: `cd web/customer-app && npm install && npm run build`) |
+| **Customer web storefront (v2.1)** | `http://localhost:3000/` (build first: `cd frontend/customer-app && npm install && npm run build`) |
 | Landing page (v1 project card) | `/about` |
 | Storefront Mini App (Telegram WebApp + guest mode) | `/app` |
 | Catalog (edge-cacheable, 4 languages) | `/catalog?lang=som&market=taiwan` |
@@ -89,9 +114,9 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 ```
 
 * **Serverless compute**: one stateless function handler, deployed as a Cloudflare Worker
-  (`src/adapters/cloudflare.js`) or run on Node (`src/adapters/node.js`) — same code, zero
+  (`backend/src/adapters/cloudflare.js`) or run on Node (`backend/src/adapters/node.js`) — same code, zero
   npm dependencies, web-standard APIs only (anti-vendor-lock-in).
-* **Edge storage**: durable state in Workers KV (MVP) / D1 SQLite (`schema.sql`, production);
+* **Edge storage**: durable state in Workers KV (MVP) / D1 SQLite (`backend/schema.sql`, production);
   in-isolate memory is a cache only.
 * **Human-in-the-loop AI**: nothing publishes without the seller's confirmation; schema-
   validated extraction; price bounds from the market dictionary; provenance on every listing.
@@ -100,7 +125,7 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
   verification before fulfillment, idempotency keys; runs in `chapa_local` sandbox mode
   without a key), and `cash`; the platform never holds funds (NBE bright line); receipts are
   issued **after** the order state is persisted (save-first rule).
-* **Trust**: hash-chained, append-only ledger (`src/core/ledger.js`), serialised receipts,
+* **Trust**: hash-chained, append-only ledger (`backend/src/core/ledger.js`), serialised receipts,
   two-sided ratings, audit log on every state change.
 * **Recommendations & intelligence** (v1.1): transparent scoring engine (price vs market
   median 45%, seller rating 25%, freshness 15%, stock 10%, zone 5%) with human-readable
@@ -111,22 +136,22 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
 | Slice | Feature | Where |
 |---|---|---|
-| V1 | Bot skeleton, language routing (en/am/orm/som), consent gate | `src/channels/bot.js`, `src/i18n/strings.js` |
-| V2 | Voice note → transcript → extraction → confirmation card → 3-language listing | `src/ai/*`, `src/services/listings.js` |
-| V3 | Catalog browse + language-matched web mirror (edge-cached) | `src/web/pages.js` |
-| V4 | Reservation with 60-min lock + telebirr sandbox / cash + digital receipt | `src/services/orders.js`, `payments.js`, `receipts.js` |
-| V5 | Pooled delivery trips with driver confirmations | `src/services/deliveries.js` |
-| V6 | Agent mode: on-behalf-of selling with audit | `src/services/users.js` |
-| V7 | Ratings + seller trade ledger (hash-chained) | `src/services/ratings.js`, `src/core/ledger.js` |
-| V8 | Operator console + weekly multilingual price bulletin (cron) | `src/web/app.js`, `src/services/bulletin.js` |
-| V9 | Offline demo mode, fixtures, simulator, fallbacks | `src/core/seed.js`, `/simulate`, `docs/DEMO.md` |
-| R1 | Recommendation engine: /foryou, /deals, /again, similar, transparent reasons | `src/services/recommend.js` |
-| R2 | Trending counters + restock alerts (triggered on listing confirmation) | `src/services/recommend.js`, `bot.js` |
-| R3 | Price intelligence: history, 7-day trends in the bulletin, market analytics | `src/services/insights.js` |
-| R4 | Telegram Mini App storefront with initData validation (HMAC, replay-guarded) | `src/web/pages.js`, `src/services/telegram-webapp.js` |
-| R5 | Chapa payment adapter (API v2 verified Dec 2026) + local sandbox mode | `src/services/chapa.js` |
-| R6 | Anti-abuse: per-user rate limits, listing cap (8), duplicate-listing warning | `src/services/guard.js` |
-| R7 | Buyer/seller stats + operator analytics API | `src/services/insights.js`, `bot.js` (/mystats, /analytics) |
+| V1 | Bot skeleton, language routing (en/am/orm/som), consent gate | `backend/src/channels/bot.js`, `backend/src/i18n/strings.js` |
+| V2 | Voice note → transcript → extraction → confirmation card → 3-language listing | `backend/src/ai/*`, `backend/src/services/listings.js` |
+| V3 | Catalog browse + language-matched web mirror (edge-cached) | `backend/src/web/pages.js` |
+| V4 | Reservation with 60-min lock + telebirr sandbox / cash + digital receipt | `backend/src/services/orders.js`, `payments.js`, `receipts.js` |
+| V5 | Pooled delivery trips with driver confirmations | `backend/src/services/deliveries.js` |
+| V6 | Agent mode: on-behalf-of selling with audit | `backend/src/services/users.js` |
+| V7 | Ratings + seller trade ledger (hash-chained) | `backend/src/services/ratings.js`, `backend/src/core/ledger.js` |
+| V8 | Operator console + weekly multilingual price bulletin (cron) | `backend/src/web/app.js`, `backend/src/services/bulletin.js` |
+| V9 | Offline demo mode, fixtures, simulator, fallbacks | `backend/src/core/seed.js`, `/simulate`, `docs/DEMO.md` |
+| R1 | Recommendation engine: /foryou, /deals, /again, similar, transparent reasons | `backend/src/services/recommend.js` |
+| R2 | Trending counters + restock alerts (triggered on listing confirmation) | `backend/src/services/recommend.js`, `bot.js` |
+| R3 | Price intelligence: history, 7-day trends in the bulletin, market analytics | `backend/src/services/insights.js` |
+| R4 | Telegram Mini App storefront with initData validation (HMAC, replay-guarded) | `backend/src/web/pages.js`, `backend/src/services/telegram-webapp.js` |
+| R5 | Chapa payment adapter (API v2 verified Dec 2026) + local sandbox mode | `backend/src/services/chapa.js` |
+| R6 | Anti-abuse: per-user rate limits, listing cap (8), duplicate-listing warning | `backend/src/services/guard.js` |
+| R7 | Buyer/seller stats + operator analytics API | `backend/src/services/insights.js`, `bot.js` (/mystats, /analytics) |
 
 ## Configuration
 
@@ -144,7 +169,7 @@ is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 | `CONSOLE_TOKEN` | operator console token | `demo-console` |
 | `DEMO_MODE` | enables `/simulate` | `1` (set `0` in production) |
 | `DATA_DIR` | disk snapshot dir (Node) | `./.data` |
-| `SV_SNAPSHOT` | Workers KV binding (edge) | set in `wrangler.toml` |
+| `SV_SNAPSHOT` | Workers KV binding (edge) | set in `backend/wrangler.toml` |
 
 Never commit real tokens: `.env` / `.dev.vars` are git-ignored; on Cloudflare use
 `wrangler secret put`.
@@ -170,19 +195,23 @@ separate deliverable document (Suuq Voice proposal + SDLC blueprint, 4 Dec 2026)
 
 The web UIs follow the six-brief team split; **v2.2 ships a running owner-side skeleton
 for every component**, so the platform is integrated end-to-end today and each teammate
-extends their piece from a working base. The briefs themselves are shared with the team
-as prompt files (not committed to this repo - ask the owner or another team member).
+extends their piece from a working base. Since v3.0 the briefs live IN THE REPO at
+[docs/TEAMMATE_PROMPTS/](docs/TEAMMATE_PROMPTS/) — start with `START_HERE.md`.
 
-| Component | Folder | Served at | Brief |
-|---|---|---|---|
-| Shared context (READ FIRST, binding) | — | — | `00_SHARED_CONTEXT.md` (prompt file) |
-| Customer web storefront | `web/customer-app/` | `/` | `01_CUSTOMER_WEB_APP.md` |
-| Seller dashboard | `web/seller-dashboard/` | `/seller` | `02_SELLER_DASHBOARD.md` |
-| Admin panel | `web/admin-panel/` | `/admin` | `03_ADMIN_PANEL.md` |
-| Driver PWA | `web/driver-app/` | `/driver` | `04_DRIVER_PWA.md` |
-| Edge kiosk app | `edge/app/` | `/kiosk` | `05_EDGE_KIOSK_APP.md` |
+| Component | Owner | Folder | Served at | Brief |
+|---|---|---|---|---|
+| Shared context (READ FIRST, binding) | everyone | — | — | [`00_SHARED_CONTEXT.md`](docs/TEAMMATE_PROMPTS/00_SHARED_CONTEXT.md) |
+| Customer web storefront | **project owner** (complete, read-only for teammates) | `frontend/customer-app/` | `/` | [`01_CUSTOMER_WEB_APP.md`](docs/TEAMMATE_PROMPTS/01_CUSTOMER_WEB_APP.md) |
+| Seller dashboard | teammate 02 | `frontend/seller-dashboard/` | `/seller` | [`02_SELLER_DASHBOARD.md`](docs/TEAMMATE_PROMPTS/02_SELLER_DASHBOARD.md) |
+| Admin panel | teammate 03 | `frontend/admin-panel/` | `/admin` | [`03_ADMIN_PANEL.md`](docs/TEAMMATE_PROMPTS/03_ADMIN_PANEL.md) |
+| Driver PWA | teammate 04 | `frontend/driver-app/` | `/driver` | [`04_DRIVER_PWA.md`](docs/TEAMMATE_PROMPTS/04_DRIVER_PWA.md) |
+| Edge kiosk app | teammate 05 | `frontend/edge-kiosk/` | `/kiosk` | [`05_EDGE_KIOSK_APP.md`](docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md) |
 
-Mount wiring: `src/web/mounts.js` (pure, unit-tested) + the Node adapter's static serving;
+**Owner-only (every teammate hands off):** `backend/` · `frontend/customer-app/` ·
+`docs/openapi.yaml` · root `package.json`, `Dockerfile`, `scripts/`. Need a backend
+change? Open a GitHub Issue with the exact request/response shape.
+
+Mount wiring: `backend/src/web/mounts.js` (pure, unit-tested) + the Node adapter's static serving;
 `npm run build:web && npm run stage:static` stages the identical tree for Cloudflare
 Workers Static Assets (see `docs/DEPLOYMENT.md`). Demo logins are seeded automatically:
 seller/driver/admin logins are listed inside each component's README. A live pooled trip

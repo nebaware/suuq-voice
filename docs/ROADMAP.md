@@ -8,23 +8,23 @@ legend: ✅ shipped & tested · 🟡 foundation shipped, depth pending · ⬜ pl
 
 | Feature | Status | Where |
 |---|---|---|
-| Seller dashboard w/ analytics | ✅ API (GMV, series, funnel, top products, low stock) — UI is teammate prompt 02 | `src/services/dashboard.js`, `/api/v1/seller/*` |
-| Smart search & discovery | ✅ multilingual + fuzzy (Ge'ez & Latin), facets, filters, sort | `src/services/search.js`, `/api/v1/products` |
-| Enhanced profiles & trust | ✅ badges, 0–100 trust score, public seller pages, verification | `src/services/trust.js`, `/api/v1/sellers/:id` |
-| Real payment integration | ✅ Chapa (real mode w/ key, verified server-side) + telebirr sandbox; bundle checkout | `src/services/chapa.js`, `payments.js`, `/api/v1/checkout` |
-| SMS & USSD channels | ✅ full USSD menu engine (en/am) + SMS command syntax | `src/channels/ussd.js`, `sms.js`, `/api/ussd`, `/api/sms` |
-| Web accounts (phone+password, RBAC) | ✅ PBKDF2 + bearer tokens, shared identity across bot/web | `src/services/webauth.js` |
-| AI product assistant | ✅ grounded QA (price/budget/compare/trust/expiry) w/ citations | `src/services/assistant.js`, `/api/v1/assistant` |
-| Price optimization (light) | ✅ market-median suggestions with reasons | `src/services/pricing.js` |
-| Customer storefront (web) | ⬜ teammate prompt 01 (contract ready: `docs/openapi.yaml`) | `web/customer-app/` |
+| Seller dashboard w/ analytics | ✅ API (GMV, series, funnel, top products, low stock) — UI is teammate prompt 02 | `backend/src/services/dashboard.js`, `/api/v1/seller/*` |
+| Smart search & discovery | ✅ multilingual + fuzzy (Ge'ez & Latin), facets, filters, sort | `backend/src/services/search.js`, `/api/v1/products` |
+| Enhanced profiles & trust | ✅ badges, 0–100 trust score, public seller pages, verification | `backend/src/services/trust.js`, `/api/v1/sellers/:id` |
+| Real payment integration | ✅ Chapa (real mode w/ key, verified server-side) + telebirr sandbox; bundle checkout | `backend/src/services/chapa.js`, `payments.js`, `/api/v1/checkout` |
+| SMS & USSD channels | ✅ full USSD menu engine (en/am) + SMS command syntax | `backend/src/channels/ussd.js`, `sms.js`, `/api/ussd`, `/api/sms` |
+| Web accounts (phone+password, RBAC) | ✅ PBKDF2 + bearer tokens, shared identity across bot/web | `backend/src/services/webauth.js` |
+| AI product assistant | ✅ grounded QA (price/budget/compare/trust/expiry) w/ citations | `backend/src/services/assistant.js`, `/api/v1/assistant` |
+| Price optimization (light) | ✅ market-median suggestions with reasons | `backend/src/services/pricing.js` |
+| Customer storefront (web) | ✅ owner-built v2.1 (React+Vite, 4 languages, full commerce loop) — owner-owned, read-only for teammates | `frontend/customer-app/` |
 
 ## Phase 2 — Advanced operations (months 3–4)
 
 | Feature | Status | Where |
 |---|---|---|
-| Driver app | 🟡 pooled trips + confirmations shipped (`deliveries.js`, console actions); PWA is teammate prompt 04 | `web/driver-app/` |
+| Driver app | 🟡 pooled trips + confirmations shipped (`deliveries.js`, console actions); PWA is teammate prompt 04 | `frontend/driver-app/` |
 | Route optimization | ⬜ planned (driver prompt reserves the panel) | — |
-| Dispute resolution | ✅ open/resolve (refund path audited + ledgered) | `src/services/moderation.js` |
+| Dispute resolution | ✅ open/resolve (refund path audited + ledgered) | `backend/src/services/moderation.js` |
 | Subscriptions & premium | 🟡 free/boost plans + boosted badge + ranking bump live; billing/self-serve pending | `moderation.setPlan`, `recommend.js` |
 | Cooperative & B2B marketplace | ⬜ planned (agent mode + wholesale listings are the seeds) | — |
 

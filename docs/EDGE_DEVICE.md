@@ -6,9 +6,9 @@ events locally, and synchronizes with the cloud when connectivity returns — sa
 
 ```
  ┌────────────────────── the stall (the EDGE) ───────────────────────┐
- │  kiosk app (edge/app, teammate-built UI)  or  CLI (edge/client.js)│
- │  local queue: edge/queue.json  (pending sales, survives reboot)   │
- │  device secret: edge/.device.json  (never committed, shown once)  │
+ │  kiosk UI (frontend/edge-kiosk, teammate-built) or CLI (client.js)│
+ │  local queue: frontend/edge-kiosk/queue.json (survives reboot)    │
+ │  device secret: frontend/edge-kiosk/.device.json (shown once)     │
  └───────────────┬───────────────────────────────────────────────────┘
                  │ HTTPS, HMAC-SHA256-signed batches
                  ▼
@@ -48,10 +48,10 @@ npm run edge              # terminal 2: the full kiosk demo
 Granular CLI:
 
 ```bash
-node edge/client.js register --label "Kiosk 2" --market ashewa --seller u-hanan
-node edge/client.js catalog --market ashewa          # current truth (signed pull)
-node edge/client.js sale --listing LST-0011 --delta 2 --base 3
-node edge/client.js sync                             # push queued events
+node frontend/edge-kiosk/client.js register --label "Kiosk 2" --market ashewa --seller u-hanan
+node frontend/edge-kiosk/client.js catalog --market ashewa          # current truth (signed pull)
+node frontend/edge-kiosk/client.js sale --listing LST-0011 --delta 2 --base 3
+node frontend/edge-kiosk/client.js sync                             # push queued events
 ```
 
 Gateway-side checks: `GET /api/v1/admin/edge/devices` (admin) shows every kiosk, its last

@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.0 — backend/frontend restructure + task pack in-repo (Dec 2026)
+
+**Layout change requested by the team: two top-level folders.** Same system, same
+endpoints, same 80 green tests — only paths moved:
+
+- **`backend/`** (owner-only): `src/` (the stateless handler), `test/`, `schema.sql`,
+  `wrangler.toml`. Root commands unchanged: `npm start`, `npm test`, `npm run build:web`,
+  `npm run stage:static`, `npm run edge` all work from the repo root.
+- **`frontend/`**: `customer-app/` (owner's feature, complete), `seller-dashboard/`,
+  `admin-panel/`, `driver-app/`, and `edge/app/` → **`edge-kiosk/`** (the kiosk UI and the
+  `client.js` reference sync client now live together as the device package).
+- **Ownership made structural**: teammates work only inside their own
+  `frontend/<component>/` folder; `backend/`, `docs/openapi.yaml`, the storefront, root
+  `package.json`, `Dockerfile` and `scripts/` are owner-only (backend changes via Issues).
+- **Teammate task pack committed to the repo** at `docs/TEAMMATE_PROMPTS/` (00 shared
+  context + briefs 01–05 + START_HERE) with every folder path updated; brief 01 now
+  documents the completed storefront as the owner's reference implementation; brief 04
+  updated for the live `GET /api/v1/driver/trips` endpoint.
+- Updated: Node adapter (ROOT/DIST resolution, .env path), mounts table, build/stage
+  scripts, owner-side tests, Dockerfile + .dockerignore, wrangler assets path
+  (`../dist-static`), README, DEPLOYMENT, SERVERLESS_EDGE, EDGE_DEVICE, DEMO, ROADMAP.
+
 ## 2.2.0 — Owner-side integration layer (Dec 2026)
 
 **New: one origin now serves every component.** The owner built the integration glue the

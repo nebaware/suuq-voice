@@ -1,0 +1,52 @@
+# Suuq Voice - Cloudflare Workers deployment (serverless compute at the edge)
+# Docs: https://developers.cloudflare.com/workers/wrangler/commands/
+#
+# Local development:   npx wrangler dev
+# Deploy to the edge:  npx wrangler deploy
+#
+# The SAME code also runs locally without Cloudflare:  npm start  (Node adapter)
+
+name = "suuq-voice"
+main = "src/adapters/cloudflare.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+DEMO_MODE = "1"            # enables /simulate (demo & tests). SET TO "0" IN PRODUCTION.
+AI_PROVIDER = "rules"      # "rules" (offline, deterministic) | "gemini" (needs GEMINI_API_KEY secret)
+# Secrets (set with: npx wrangler secret put NAME):
+#   TELEGRAM_BOT_TOKEN      - from @BotFather
+#   TELEGRAM_WEBHOOK_SECRET - random string; Telegram echoes it in X-Telegram-Bot-Api-Secret-Token
+#   GEMINI_API_KEY          - optional, enables live speech-to-text + LLM extraction
+#   CHAPA_PRIVATE_KEY       - optional, Chapa (Ethiopia) hosted checkout; unset = local sandbox
+#   PAYMENT_WEBHOOK_SECRET  - HMAC secret for payment provider callbacks
+#   CONSOLE_TOKEN           - operator console access token
+
+# Durable state outside the isolate (the statelessness pattern: isolate memory is only a cache)
+# Static assets (v3.0): one origin, six components. From the REPO ROOT run
+# `npm run build:web && npm run stage:static`, then uncomment this block and
+# `npx wrangler deploy` from backend/ (paths resolve relative to this file).
+# [assets]
+# directory = "../dist-static"
+# binding = "ASSETS"
+# not_found_handling = "single-page-application"
+# run_worker_first = ["/api/*", "/pay/*", "/payments/*", "/telegram/*", "/console*"]
+
+[[kv_namespaces]]
+binding = "SV_SNAPSHOT"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"       # npx wrangler kv namespace create SV_SNAPSHOT
+
+# Weekly price bulletin cron (Mondays 04:00 UTC = 07:00 East Africa Time)
+[triggers]
+crons = ["0 4 * * 1"]
+
+# Production storage path (see schema.sql): D1 SQLite at the edge.
+# Uncomment after creating the database and running: npx wrangler d1 execute suuq-db --file schema.sql
+# [[d1_databases]]
+# binding = "SV_DB"
+# database_name = "suuq-db"
+# database_id = "REPLACE_WITH_YOUR_D1_ID"
+
+# Voice-clip object storage (30-day TTL per the data-protection design).
+# [[r2_buckets]]
+# binding = "SV_VOICE"
+# bucket_name = "suuq-voice-clips"

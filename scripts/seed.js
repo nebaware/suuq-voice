@@ -2,9 +2,9 @@
 //   node scripts/seed.js           -> seeds DATA_DIR (default ./.data)
 //   DATA_DIR=./.data npm run seed
 
-import { initStore, saveStore, getState } from "../src/core/store.js";
-import { seedState, seedListings } from "../src/core/seed.js";
-import { createDirect } from "../src/services/listings.js";
+import { initStore, saveStore, getState } from "../backend/src/core/store.js";
+import { seedState, seedListings } from "../backend/src/core/seed.js";
+import { createDirect } from "../backend/src/services/listings.js";
 
 const env = { DATA_DIR: process.env.DATA_DIR || "./.data" };
 

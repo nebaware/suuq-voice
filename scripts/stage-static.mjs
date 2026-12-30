@@ -19,11 +19,11 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "dist-static");
 
 const MAP = [
-  ["web/customer-app/dist", ""],
-  ["web/seller-dashboard/dist", "seller"],
-  ["web/admin-panel/dist", "admin"],
-  ["web/driver-app/dist", "driver"],
-  ["edge/app/dist", "kiosk"],
+  ["frontend/customer-app/dist", ""],
+  ["frontend/seller-dashboard/dist", "seller"],
+  ["frontend/admin-panel/dist", "admin"],
+  ["frontend/driver-app/dist", "driver"],
+  ["frontend/edge-kiosk/dist", "kiosk"],
 ];
 
 fs.rmSync(OUT, { recursive: true, force: true });

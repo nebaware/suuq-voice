@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Owner-side integration: build every web component in the monorepo.
-// The storefront (web/customer-app) plus the four v2.2 component skeletons.
+// The storefront (frontend/customer-app) plus the four v2.2 component skeletons.
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APPS = [
-  "web/customer-app",      // storefront  -> "/"        (v2.1)
-  "web/seller-dashboard",  // seller center -> "/seller"
-  "web/admin-panel",       // ops panel   -> "/admin"
-  "web/driver-app",        // driver PWA  -> "/driver"
-  "edge/app",              // edge kiosk  -> "/kiosk"
+  "frontend/customer-app",      // storefront  -> "/"        (v2.1)
+  "frontend/seller-dashboard",  // seller center -> "/seller"
+  "frontend/admin-panel",       // ops panel   -> "/admin"
+  "frontend/driver-app",        // driver PWA  -> "/driver"
+  "frontend/edge-kiosk",        // edge kiosk  -> "/kiosk"
 ];
 
 for (const app of APPS) {

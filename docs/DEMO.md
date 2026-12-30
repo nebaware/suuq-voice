@@ -6,13 +6,13 @@
    built the way Chapter 4 says modern systems should be built: serverless compute, edge
    delivery, stateless functions, orchestrated workflows."
 2. **Serverless API pattern (60 s).** `npm start`, open `http://localhost:3000/health` and
-   `/catalog?lang=som`. Point out: one function handler (`src/web/app.js`), no server to
+   `/catalog?lang=som`. Point out: one function handler (`backend/src/web/app.js`), no server to
    manage, catalog cached at the edge.
 3. **Event-driven + stateless (60 s).** `npm run demo` — walk the printed steps: voice-note
    event → AI draft → confirmation → reservation → payment callback → receipt → delivery →
-   ratings. Show `src/core/store.js`: state is snapshotted OUTSIDE the isolate after every
+   ratings. Show `backend/src/core/store.js`: state is snapshotted OUTSIDE the isolate after every
    mutation ("isolate memory is only a cache" — the statelessness pattern).
-4. **Orchestration + save-first (60 s).** Open `src/services/orders.js`: the order state
+4. **Orchestration + save-first (60 s).** Open `backend/src/services/orders.js`: the order state
    machine = the function-orchestration pattern; `applyPaymentCallback` persists order state
    BEFORE issuing the receipt (the Milestone-1 rule, asserted by the tests).
 5. **Edge trade-offs (60 s).** Show `docs/SERVERLESS_EDGE.md` §4.3: latency/bandwidth/location

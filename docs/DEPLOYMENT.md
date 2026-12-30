@@ -68,7 +68,7 @@ npx wrangler secret put GEMINI_API_KEY           # optional, live voice
 npx wrangler secret put CHAPA_PRIVATE_KEY        # optional, real Chapa checkout
 ```
 
-In `wrangler.toml` set `DEMO_MODE = "0"` and `AI_PROVIDER = "gemini"` for production, then:
+In `backend/wrangler.toml` set `DEMO_MODE = "0"` and `AI_PROVIDER = "gemini"` for production, then:
 
 ```bash
 npx wrangler deploy        # -> https://suuq-voice.<your-subdomain>.workers.dev
@@ -79,9 +79,9 @@ Then register the Telegram webhook against the workers.dev URL (step B.4). The M
 
 **Production database (beyond the pilot):** the MVP snapshots to one KV key — correct for
 pilot scale, single-writer. For concurrent multi-region growth create D1 and run
-`npx wrangler d1 execute suuq-db --file schema.sql`, then uncomment the `[[d1_databases]]`
-binding in `wrangler.toml`; the store interface (`src/core/store.js`) already mirrors the
-per-entity schema, and `src/adapters/cloudflare.js` is where the KV→D1 swap lands.
+`npx wrangler d1 execute suuq-db --file backend/schema.sql`, then uncomment the `[[d1_databases]]`
+binding in `backend/wrangler.toml`; the store interface (`backend/src/core/store.js`) already mirrors the
+per-entity schema, and `backend/src/adapters/cloudflare.js` is where the KV→D1 swap lands.
 
 **Costs:** Workers free tier covers a city pilot; the paid plan (~$5/mo) removes daily
 request limits. KV free tier is generous for snapshot writes at this scale.
@@ -115,7 +115,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=/opt/suuq-voice
 EnvironmentFile=/opt/suuq-voice/.env
-ExecStart=/usr/bin/node src/adapters/node.js
+ExecStart=/usr/bin/node backend/src/adapters/node.js
 Restart=always
 User=suuq
 [Install]
@@ -131,7 +131,7 @@ Then: `systemctl enable --now suuq-voice`. Back up the `.data/state.json` snapsh
 |---|---|---|
 | **Cash on pickup** | Fully real today | Nothing to do — receipt confirmed at delivery |
 | **Chapa** | Real gateway integration (API v2, verified against docs Dec 2026). Without a key it runs the offline `chapa_local` sandbox | Register at developer.chapa.co (test keys free) → set `CHAPA_PRIVATE_KEY` → point their webhook at `POST https://…/payments/webhook/chapa` → go-live needs their business KYC |
-| **telebirr** | `telebirr_mock` is an honest SANDBOX SIMULATION (HMAC-signed callbacks, same state machine, no real money) | Real telebirr requires the Ethio Telecom super-app developer agreement (business license, KYB, portal onboarding). The adapter seam is `src/services/payments.js` — the real provider implements the same session+callback contract, and nothing else changes |
+| **telebirr** | `telebirr_mock` is an honest SANDBOX SIMULATION (HMAC-signed callbacks, same state machine, no real money) | Real telebirr requires the Ethio Telecom super-app developer agreement (business license, KYB, portal onboarding). The adapter seam is `backend/src/services/payments.js` — the real provider implements the same session+callback contract, and nothing else changes |
 
 Platform-side the money rule is already respected: Suuq Voice never holds funds
 (the NBE bright line), every payment is provider-scoped, receipts are issued only after
@@ -170,10 +170,10 @@ bot API — voice notes are far below that).
    relay or set `SMS_API_KEY` + `SMS_SENDER_ID` when the provider is live.
 
 ### Edge kiosks
-1. On the tablet/Pi: `node edge/client.js register --label "Ashewa kiosk 01" --market ashewa --seller u-hanan`
+1. On the tablet/Pi: `node frontend/edge-kiosk/client.js register --label "Ashewa kiosk 01" --market ashewa --seller u-hanan`
    (production `DEMO_MODE=0` requires an operator token for enrollment).
 2. Daily driver: the kiosk app (teammate brief 05) or the CLI
-   (`sale`, `sync`, `catalog`). Secrets live only in `edge/.device.json` (git-ignored).
+   (`sale`, `sync`, `catalog`). Secrets live only in `frontend/edge-kiosk/.device.json` (git-ignored).
 3. Operators watch device health at `GET /api/v1/admin/edge/devices` (conflicts glow).
 
 ### One origin, six components (Workers Static Assets)
@@ -186,13 +186,13 @@ npm run build:web     # builds all five web components
 npm run stage:static  # stages dist-static/ (storefront root + 4 mounts)
 ```
 
-Uncomment the `[assets]` block in `wrangler.toml` (it points at `dist-static/` with
+Uncomment the `[assets]` block in `backend/wrangler.toml` (it points at `dist-static/` with
 `run_worker_first` keeping `/api/*` and the webhook on the isolate), then
 `npx wrangler deploy`. Non-API routes never hit the Worker - they come from the
 edge cache, which is exactly the "serve UI from the edge, compute at the edge" story.
 
 ### Web dashboards (teammates)
-- Contract: `docs/openapi.yaml`. Briefs: shared prompt pack (not committed to this repo).
+- Contract: `docs/openapi.yaml`. Briefs: `docs/TEAMMATE_PROMPTS/` (in-repo since v3.0).
 - Set `AUTH_SECRET` to a strong random value per deployment (rotating it revokes all
   web sessions — cheap and safe).
 - CORS: same-origin via the dev proxy in production serve the built apps from the same
