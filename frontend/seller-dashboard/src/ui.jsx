@@ -91,7 +91,7 @@ export function useToast() {
     return () => clearTimeout(t);
   }, [msg]);
   const node = msg ? <div className="toast">{msg}</div> : null;
-  return [() => setMsg(""), node];
+  return [setMsg, node];
 }
 
 export function LangPicker({ lang, setLang }) {
