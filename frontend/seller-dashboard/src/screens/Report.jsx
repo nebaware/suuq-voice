@@ -1,6 +1,6 @@
 // Sales report: summary + rows + CSV export (the API emits the CSV directly).
 import React, { useEffect, useState } from "react";
-import { get, getBlob, fmtBirr } from "../api.js";
+import { get, getBlob, fmtBirr, fmtDate } from "../api.js";
 import { Card, KPI, Badge, Loading, Empty, ErrorBox } from "../ui.jsx";
 import { translateError, translateMethod, translateProduct, translateStatus, useLang } from "../i18n.js";
 
@@ -58,7 +58,7 @@ export default function Report() {
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.orderId}>
-                  <td>{r.date}</td>
+                  <td>{fmtDate(r.date, lang)}</td>
                   <td>{translateProduct(r.product, lang)}</td>
                   <td>{r.quantity} {r.unit}</td>
                   <td>{fmtBirr(r.unitPriceBirr, lang)}</td>

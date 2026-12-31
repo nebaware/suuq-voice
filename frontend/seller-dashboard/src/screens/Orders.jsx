@@ -66,11 +66,11 @@ export default function Orders({ toast }) {
     let cancelled = false;
     setDetail(null);
     setDetailErr("");
-    get("/api/v1/orders/" + encodeURIComponent(selectedOrderId), true)
+    get("/api/v1/orders/" + encodeURIComponent(selectedOrderId) + "?lang=" + encodeURIComponent(lang), true)
       .then((response) => { if (!cancelled) setDetail(response); })
       .catch((error) => { if (!cancelled) setDetailErr(error.offline ? "network-failed" : error.message); });
     return () => { cancelled = true; };
-  }, [selectedOrderId, detailRetry]);
+  }, [selectedOrderId, detailRetry, lang]);
 
   const rejectOrder = async (order) => {
     if (!window.confirm(t("rejectConfirm", { id: order.id }))) return;

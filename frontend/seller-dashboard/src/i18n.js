@@ -254,6 +254,17 @@ const dict = {
   errorPricePositive: { en: "Price must be greater than zero.", am: "ዋጋው ከዜሮ በላይ መሆን አለበት።", orm: "Gatiin zeeroo ol ta'uu qaba.", som: "Qiimuhu waa inuu ka weynaadaa eber." },
   errorNothingChanged: { en: "No changes to save.", am: "የሚቀመጥ ለውጥ የለም።", orm: "Jijjiiramni olkaa'amu hin jiru.", som: "Ma jiraan isbeddello la kaydinayo." },
   errorShortReason: { en: "Please provide a reason of at least 3 characters.", am: "እባክዎ ቢያንስ 3 ቁምፊ ያለው ምክንያት ያቅርቡ።", orm: "Maaloo sababa qubee 3 ykn isaa ol qabu kenni.", som: "Fadlan bixi sabab ka kooban ugu yaraan 3 xaraf." },
+  errorNotYourOrder: { en: "You do not have access to this order.", am: "ይህን ትዕዛዝ የማየት ፈቃድ የለዎትም።", orm: "Ajaja kana ilaaluuf hayyama hin qabdu.", som: "Ma lihid oggolaansho aad ku aragto dalabkan." },
+  errorNotYourListing: { en: "You do not have access to this listing.", am: "ይህን ዝርዝር የማስተካከል ፈቃድ የለዎትም።", orm: "Tarree kana gulaaluuf hayyama hin qabdu.", som: "Ma lihid oggolaansho aad ku beddesho liiskan." },
+  errorSellerNotFound: { en: "Seller not found.", am: "ሻጩ አልተገኘም።", orm: "Gurguraan hin argamne.", som: "Iibiyaha lama helin." },
+  errorNotCashOrder: { en: "This is not a cash order.", am: "ይህ የጥሬ ገንዘብ ትዕዛዝ አይደለም።", orm: "Ajajni kun ajaja maallaqaatiin miti.", som: "Dalabkani ma aha dalab lacag caddaan ah." },
+  errorProductRequired: { en: "Select a product.", am: "ምርት ይምረጡ።", orm: "Oomisha filadhu.", som: "Dooro badeecad." },
+  errorNameRequired: { en: "Enter a name with at least 2 characters.", am: "ቢያንስ 2 ቁምፊ ያለው ስም ያስገቡ።", orm: "Maqaa qubee 2 ykn isaa ol qabu galchi.", som: "Geli magac ka kooban ugu yaraan 2 xaraf." },
+  errorPhoneRequired: { en: "Enter a valid phone number.", am: "ትክክለኛ ስልክ ቁጥር ያስገቡ።", orm: "Lakkoofsa bilbilaa sirrii galchi.", som: "Geli lambar telefoon oo sax ah." },
+  errorPasswordShort: { en: "Password must be at least 6 characters.", am: "የይለፍ ቃሉ ቢያንስ 6 ቁምፊዎች ሊኖሩት ይገባል።", orm: "Jechi icciitii yoo xiqqaate qubee 6 qabaachuu qaba.", som: "Furaha sirta ahi waa inuu ka koobnaadaa ugu yaraan 6 xaraf." },
+  errorQuantityFloor: { en: "Quantity cannot be less than the amount already sold ({count}).", am: "መጠኑ ከተሸጠው መጠን ({count}) በታች መሆን አይችልም።", orm: "Baay'inni gurgurame ({count}) gadi ta'uu hin danda'u.", som: "Tirada lagama dhigi karo wax ka yar inta la iibiyay ({count})." },
+  errorExpiryDate: { en: "Enter a valid best-before date.", am: "ትክክለኛ የመጨረሻ ቀን ያስገቡ።", orm: "Guyyaa itti fayyadama dhumaa sirrii galchi.", som: "Geli taariikhda ugu dambaysa oo sax ah." },
+  errorSessionExpired: { en: "Your session has expired. Please log in again.", am: "የመግቢያ ጊዜዎ አልቋል። እንደገና ይግቡ።", orm: "Yeroon seensaa kee xumurameera. Maaloo irra deebi'ii seeni.", som: "Kulankaagu wuu dhacay. Fadlan mar kale gal." },
 };
 
 const productNames = {
@@ -304,10 +315,20 @@ const apiErrorKeys = new Map([
   ["network-failed", "errorNetwork"],
   ["request-failed", "errorRequest"],
   ["invalid phone or password", "errorLogin"],
+  ["invalid or expired token", "errorSessionExpired"],
   ["seller role required", "errorRole"],
   ["could not extract a listing - try: mango 20 kg Ashewa 65 birr", "errorExtract"],
   ["listing not found", "errorListingNotFound"],
   ["order not found", "errorOrderNotFound"],
+  ["seller not found", "errorSellerNotFound"],
+  ["not your order", "errorNotYourOrder"],
+  ["not your listing", "errorNotYourListing"],
+  ["not a cash order", "errorNotCashOrder"],
+  ["product required (name or code)", "errorProductRequired"],
+  ["name is required", "errorNameRequired"],
+  ["valid phone required", "errorPhoneRequired"],
+  ["password must be at least 6 characters", "errorPasswordShort"],
+  ["expiresat must be an iso date", "errorExpiryDate"],
   ["a short reason is required", "errorShortReason"],
   ["nothing to change", "errorNothingChanged"],
   ["price must be a positive number", "errorPricePositive"],
@@ -392,10 +413,13 @@ export function translateError(message, lang) {
   if (normalized.startsWith("unknown product:")) {
     return translate(lang, "errorUnknownProduct", { product: String(message).slice(String(message).indexOf(":") + 1).trim() });
   }
+  if (normalized.startsWith("listing not found:")) return translate(lang, "errorListingNotFound");
+  const soldQuantity = normalized.match(/^quantity must be >= already sold \((\d+)\)$/);
+  if (soldQuantity) return translate(lang, "errorQuantityFloor", { count: soldQuantity[1] });
   if (normalized.includes("seller account is suspended") || normalized.includes("seller is suspended")) {
     return translate(lang, "errorSuspended");
   }
-  if (normalized.includes("phone") && normalized.includes("required")) return translate(lang, "phone");
+  if (normalized.includes("phone") && normalized.includes("required")) return translate(lang, "errorPhoneRequired");
   if (normalized.includes("order is not disputable") || normalized.includes("cannot be changed in its current status")) {
     return translate(lang, "errorOrderStatus");
   }

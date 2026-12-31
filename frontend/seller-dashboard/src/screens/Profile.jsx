@@ -91,7 +91,7 @@ export default function Profile({ me, onUserUpdated, setLang }) {
           <label className="field"><span>{t("market")}</span>
             <select value={profile.market || ""} onChange={(event) => setProfile({ ...profile, market: event.target.value })} required>
               <option value="" disabled>{t("selectMarket")}</option>
-              {markets.map((market) => <option key={market.code} value={market.code}>{market.name[profile.lang] || translateMarket(market.code, profile.lang)}</option>)}
+              {markets.map((market) => <option key={market.code} value={market.code}>{market.name[lang] || translateMarket(market.code, lang)}</option>)}
             </select>
           </label>
           {err && <ErrorBox text={err} />}

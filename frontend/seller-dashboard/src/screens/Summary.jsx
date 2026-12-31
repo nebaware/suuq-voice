@@ -1,6 +1,6 @@
 // Dashboard home: KPIs, revenue area chart, top products, low stock, trust.
 import React, { useEffect, useState } from "react";
-import { get, fmtBirr } from "../api.js";
+import { get, fmtBirr, fmtDate } from "../api.js";
 import { Card, KPI, Badge, Loading, Empty, ErrorBox, Bars, Area } from "../ui.jsx";
 import { translateBadge, translateMarket, translateProduct, translateStatus, useLang } from "../i18n.js";
 
@@ -85,8 +85,8 @@ export default function Summary({ onNavigate }) {
         <Area points={series.map((p) => ({ date: p.date, value: p.revenueBirr }))} />
         {series.length > 0 && (
           <div className="chart-dates">
-            <span>{series[0].date}</span>
-            <span>{series[series.length - 1].date}</span>
+            <span>{fmtDate(series[0].date, lang)}</span>
+            <span>{fmtDate(series[series.length - 1].date, lang)}</span>
           </div>
         )}
       </Card>
