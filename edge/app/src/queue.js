@@ -3,6 +3,13 @@ export const saleStatus = (event) => event.status || "pending";
 
 export const pendingSales = (queue) => queue.filter((event) => saleStatus(event) === "pending");
 
+// The signed edge catalog is market-wide. Intersect it with the public
+// seller's active listings to show only this stall's inventory.
+export function stallCatalog(edgeListings, sellerListings, sellerId) {
+  const ids = new Set(sellerListings.filter((item) => item.seller?.id === sellerId).map((item) => item.id));
+  return edgeListings.filter((item) => ids.has(item.id));
+}
+
 export function localRemaining(listing, queue) {
   const reserved = pendingSales(queue)
     .filter((event) => event.listingId === listing.id)
@@ -38,6 +45,41 @@ export function markReentered(queue, originalId, replacement) {
   return [...queue.map((event) => event.eventId === originalId
     ? { ...event, status: "reentered", replacementId: replacement.eventId }
     : event), replacement];
+}
+
+// Send at most one event per listing in each batch. If an earlier sale
+// conflicts, later projected versions must not accidentally match cloud truth.
+export async function syncPendingSales(pending, sendBatch) {
+  const remaining = [...pending];
+  const blocked = new Set();
+  const results = [];
+  while (remaining.length) {
+    const batch = [];
+    const seen = new Set();
+    for (let index = 0; index < remaining.length;) {
+      const event = remaining[index];
+      if (blocked.has(event.listingId)) {
+        results.push({ eventId: event.eventId, status: "conflict", reason: "Earlier sale needs review." });
+        remaining.splice(index, 1);
+      } else if (!seen.has(event.listingId)) {
+        seen.add(event.listingId);
+        batch.push(event);
+        remaining.splice(index, 1);
+      } else index++;
+    }
+    if (!batch.length) continue;
+    const response = await sendBatch(batch);
+    const byId = new Map((response || []).map((result) => [result.eventId, result]));
+    for (const event of batch) {
+      const result = byId.get(event.eventId);
+      if (!result) throw new Error("Incomplete sync response.");
+      results.push(result);
+      if (result.status !== "applied" && !(result.status === "duplicate" && result.previous === "applied")) {
+        blocked.add(event.listingId);
+      }
+    }
+  }
+  return results;
 }
 
 export function applySyncResults(queue, results) {

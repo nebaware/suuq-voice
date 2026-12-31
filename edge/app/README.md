@@ -1,51 +1,76 @@
-# Suuq Voice - Stall Kiosk (owner-side skeleton, v2.2)
+# Suuq Voice stall kiosk
 
-A **running starting point** for the team component described in
-`docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md` (the full brief lives there - read it first).
-The prompts are shared with the team separately as prompt files; this skeleton
-implements the minimum contract so the platform runs end-to-end today.
+The kiosk records sales on the device, caches the stall catalog, and sends signed
+events to the Suuq Voice API when connectivity returns. The cloud remains
+authoritative. Conflicts stay in the queue history for a person to review.
 
-What the skeleton already does:
+## Run locally
 
-- Phone + password login against the real API (`POST /api/v1/auth/login`), Bearer
-  token in `localStorage`, session-expiry handling.
-- Core screens wired to the **real v1 endpoints** with loading / empty / error states.
-- Brand design tokens (Suuq purple #7c3aec), 4-language switcher (en complete;
-  am/orm/som pilot strings, extend per the prompt).
-- Same-origin relative URLs: `npm start` serves the built app at `/kiosk`
-  (Node adapter + Workers static assets), `npm run dev` proxies to :3000.
+From the repository root, with Node.js 18 or later and npm
 
-## Run it
-
-```bash
-npm start            # repo root - API on :3000 (auto-seeds demo data)
-cd /home/z/my-project/suuq-voice/edge/app
-npm install
-npm run dev          # vite dev server on :5177 with API proxy
-# or build for the integrated origin:
-npm run build        # then open http://localhost:3000/kiosk
+```powershell
+npm ci --prefix edge/app
+npm run build --prefix edge/app
+npm start
 ```
 
-## Demo logins (password demo1234)
+Open http://localhost:3000/kiosk/ . Enroll with a label, market and seller ID.
+For the seeded demo, use **Ashewa** and **u-hanan**. Enrollment requires a
+connection. The device secret is saved locally and is never displayed by the UI.
+Keep the tablet safe and do not share its browser storage.
+For production enrollment, an administrator supplies their existing session
+token in the optional token field. It is sent to the registration endpoint and
+is not saved by the kiosk.
 
+For development, keep `npm start` running in one terminal and run
+`npm run dev --prefix edge/app` in another. Open http://localhost:5177/kiosk/ .
+The dev server proxies API requests to port 3000.
 
+## Offline operation
 
-## Your job (per the prompt)
+The production build registers a service worker that caches the kiosk's static
+assets after the first successful online load. The catalog and sale queue are
+stored in browser localStorage. Sales remain queued across reloads. The worker
+does not cache API responses or credentials. Offline reopening requires a
+successful service-worker installation and a secure context, such as localhost
+or HTTPS. Web Crypto signing also requires a secure context. Use HTTPS for a
+tablet accessing a separate host. Browser storage can be cleared by the user
+or browser, so sync regularly and use managed secure device storage in production.
 
-The skeleton covers the minimum contract; your prompt lists the full screen set,
-acceptance criteria and non-negotiables. Extend this base, keep the API contract
-unchanged, and open a PR from `feat/app-<yourname>`.
+The API's signed catalog is market-wide. The kiosk intersects it with the public
+seller listing endpoint to show the enrolled stall's listings. This is a UI
+filter. Production enforcement of seller ownership must also be provided by the
+server's sync endpoint. Production enrollment requires an authorized operator.
 
-## Edge behavior (the point of this component)
+## 90-second demo
 
-- Enrollment: `POST /api/edge/register` returns the device secret **once** - it is
-  kept in the device's localStorage (production: secure storage).
-- Catalog: `GET /api/edge/catalog` is HMAC-signed per device; the last copy is cached
-  in localStorage so the stall keeps selling with no internet.
-- Sales: recorded as events `{eventId, listingId, delta, baseVersion}` in a local
-  queue; sync pushes them as one signed batch (`POST /api/edge/sync`).
-- Conflicts: a stale `baseVersion` is rejected by the server with the cloud truth -
-  the UI surfaces it and never silently overwrites. Idempotent `eventId`s make
-  retries safe after a dropped response.
-- The Node CLI twin lives at `edge/client.js` (same protocol, scriptable demo):
-  `npm run edge`.
+1. Enroll on Ashewa as `u-hanan`. Open Catalog and show the cloud versions.
+2. Select Sell, then **Simulate offline**. Record three sales and open Queue.
+   The pending count grows and local availability decreases.
+3. Select **End offline simulation**. The kiosk attempts to sync automatically.
+   Open Queue to see the applied sales.
+4. In Sell, open **Demo controls**, select the stale-version option, and record
+   another sale. Select **Sync now**. Queue shows the conflict and cloud stock.
+5. Select **Review and re-enter**, check the refreshed stock and record the
+   corrected sale. Sync again. The original remains in history and the
+   replacement has a new event ID.
+6. Try clicking Sync twice quickly. The in-flight guard prevents concurrent
+   submissions. The server also deduplicates retries by event ID.
+
+The CLI reference demo remains available with `npm run edge` from the root.
+Its device files are git-ignored. Do not commit device credentials.
+
+## Verify
+
+```powershell
+npm test --prefix edge/app
+npm run build --prefix edge/app
+npm test
+```
+
+The kiosk tests cover queue behavior, re-entry, language messages, server
+signature compatibility, seller filtering and rendered views. The root suite
+also tests server-side conflict detection and idempotency.
+
+Translations are initial UI translations and should be reviewed by native
+speakers before production use.

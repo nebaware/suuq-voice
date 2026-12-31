@@ -1,6 +1,8 @@
 .kiosk-app {
   max-width: 1160px;
   margin: 0 auto;
+  font-size: 1.05rem;
+  color: #17141f;
 }
 
 .kiosk-actions, .kiosk-navigation, .section-heading, .stepper {
@@ -54,9 +56,22 @@
   border-radius: 10px;
 }
 .demo-control input { width: 22px; height: 22px; flex: none; }
+.enrollment-wrap { width: min(100%, 400px); }
+.language-picker { gap: .4rem; }
+.kiosk-app button:focus-visible, .enrollment-wrap button:focus-visible,
+.enrollment-wrap input:focus-visible, .enrollment-wrap select:focus-visible {
+  outline: 3px solid #43208b;
+  outline-offset: 2px;
+}
+.kiosk-app .muted, .enrollment-wrap .muted { color: #514a60; }
+.kiosk-app .card { overflow-wrap: anywhere; }
+.kiosk-app .sale-card p { margin: .35rem 0; }
 
 @media (max-width: 760px) {
   .kiosk-app { padding: 14px 12px 28px; }
   .kiosk-actions { width: 100%; }
   .kiosk-actions .primary { flex: 1; }
+  .kiosk-navigation { align-items: stretch; }
+  .kiosk-navigation .tabs { width: 100%; }
+  .kiosk-navigation .tabs button { flex: 1; }
 }
