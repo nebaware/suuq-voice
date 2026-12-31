@@ -2,7 +2,7 @@
 // so every web app (customer storefront, seller dashboard, admin panel) renders the
 // same truth. Prices are always ETB; every product title exists in all four languages.
 
-import { productByCode, MARKETS, CATEGORIES } from "../i18n/products.js";
+import { productByCode, MARKETS, CATEGORIES, PRODUCTS } from "../i18n/products.js";
 import { remainingQty } from "./listings.js";
 import { sellerAverageRating } from "./users.js";
 
@@ -131,5 +131,10 @@ export function categoryList(state) {
     code: c.code,
     name: c.name,
     listings: counts[c.code] || 0,
+    products: PRODUCTS.filter((p) => p.category === c.code).map((p) => ({
+      code: p.code,
+      name: p.name,
+      unit: p.unit,
+    })),
   }));
 }

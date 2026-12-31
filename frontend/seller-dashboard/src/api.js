@@ -39,6 +39,27 @@ export async function api(path, { method = "GET", body, auth = false, headers = 
   return data;
 }
 
+export async function getBlob(path, auth = false) {
+  const headers = {};
+  if (auth) {
+    const token = getToken();
+    if (token) headers.authorization = "Bearer " + token;
+  }
+  let response;
+  try {
+    response = await fetch(path, { headers });
+  } catch {
+    throw { status: 0, message: "network-failed", offline: true };
+  }
+  if (!response.ok) {
+    let data = null;
+    try { data = await response.json(); } catch { /* non-JSON error body */ }
+    if (response.status === 401 && auth) unauthorizedListeners.forEach((fn) => fn());
+    throw { status: response.status, message: (data && data.error) || "request-failed" };
+  }
+  return response.blob();
+}
+
 export const get = (path, auth = false) => api(path, { auth });
 export const post = (path, body, auth = true, headers = {}) => api(path, { method: "POST", body, auth, headers });
 export const patch = (path, body, auth = true) => api(path, { method: "PATCH", body, auth });
