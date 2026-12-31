@@ -1,22 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { get, patch } from "../api.js";
 import { Card, Badge, Loading, ErrorBox } from "../ui.jsx";
-
-const TRUST_FACTORS = [
-  ["rating", "Reviews and ratings", "Up to 40 points"],
-  ["trades", "Completed trades", "Up to 30 points"],
-  ["verification", "Seller verification", "Up to 15 points"],
-  ["disputes", "Dispute-free record", "Up to 15 points"],
-];
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["am", "አማርኛ"],
-  ["orm", "Afaan Oromoo"],
-  ["som", "Soomaali"],
-];
+import { LANGS, translateBadge, translateMarket, useLang } from "../i18n.js";
 
 export default function Profile({ me, onUserUpdated, setLang }) {
+  const { t, lang } = useLang();
   const [profile, setProfile] = useState(null);
   const [seller, setSeller] = useState(null);
   const [markets, setMarkets] = useState([]);
@@ -63,7 +51,7 @@ export default function Profile({ me, onUserUpdated, setLang }) {
         );
         setSeller(refreshed.seller);
       } catch (error) {
-        setErr("Profile saved, but seller details could not be refreshed: " + (error.offline ? "network-failed" : error.message));
+        setErr(t("profileRefreshFailed", { error: error.offline ? t("errorNetwork") : error.message }));
       }
     } catch (error) {
       setErr(error.offline ? "network-failed" : error.message);
@@ -81,63 +69,68 @@ export default function Profile({ me, onUserUpdated, setLang }) {
 
   return (
     <div className="grid two">
-      <Card title="My store">
+      <Card title={t("myStore")}>
         <form onSubmit={saveProfile}>
           {profile.role === "seller" && (
-            <label className="field"><span>Store name</span>
+            <label className="field"><span>{t("storeName")}</span>
               <input required minLength={2} value={profile.storeName || ""} onChange={(event) => setProfile({ ...profile, storeName: event.target.value })} />
             </label>
           )}
-          <label className="field"><span>Owner name</span>
+          <label className="field"><span>{t("ownerName")}</span>
             <input required minLength={2} value={profile.name || ""} onChange={(event) => setProfile({ ...profile, name: event.target.value })} />
           </label>
           <div className="field">
-            <span className="small muted">Phone</span>
+            <span className="small muted">{t("phone")}</span>
             <div>{profile.phone || "-"}</div>
           </div>
-          <label className="field"><span>Preferred language</span>
+          <label className="field"><span>{t("preferredLanguage")}</span>
             <select value={profile.lang || "en"} onChange={(event) => setProfile({ ...profile, lang: event.target.value })}>
-              {LANGUAGES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              {LANGS.map(({ code, native }) => <option key={code} value={code}>{native}</option>)}
             </select>
           </label>
-          <label className="field"><span>Market</span>
+          <label className="field"><span>{t("market")}</span>
             <select value={profile.market || ""} onChange={(event) => setProfile({ ...profile, market: event.target.value })} required>
-              <option value="" disabled>Select a market</option>
-              {markets.map((market) => <option key={market.code} value={market.code}>{market.name[profile.lang] || market.name.en}</option>)}
+              <option value="" disabled>{t("selectMarket")}</option>
+              {markets.map((market) => <option key={market.code} value={market.code}>{market.name[profile.lang] || translateMarket(market.code, profile.lang)}</option>)}
             </select>
           </label>
           {err && <ErrorBox text={err} />}
-          {saved && <div className="banner ok">Profile saved.</div>}
-          <button className="btn primary" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>
+          {saved && <div className="banner ok">{t("profileSaved")}</div>}
+          <button className="btn primary" disabled={saving}>{saving ? t("saving") : t("saveProfile")}</button>
         </form>
       </Card>
 
       <div className="grid">
-        <Card title="Trust score" right={<span>{seller.trustScore ?? "-"} / 100</span>}>
+        <Card title={t("trustBreakdown")} right={<span>{seller.trustScore ?? "-"} / 100</span>}>
           {badges.length > 0 ? (
             <div className="badge-row">
-              {badges.map((badge) => <span key={badge.code} title={badge.hint}><Badge tone="ok">{badge.code === "verified" ? "✓ " : ""}{badge.label}</Badge></span>)}
+              {badges.map((badge) => <span key={badge.code} title={translateBadge(badge.code, lang)}><Badge tone="ok">{badge.code === "verified" ? "✓ " : ""}{translateBadge(badge.code, lang)}</Badge></span>)}
             </div>
-          ) : <p className="muted small">Earn badges through verified details, positive reviews, and successful trades.</p>}
+          ) : <p className="muted small">{t("earnBadgesProfile")}</p>}
           <div className="trust-factors">
-            {TRUST_FACTORS.map(([code, label, points]) => {
+            {[
+              ["rating", "reviewsRatings", 40],
+              ["trades", "completedTrades", 30],
+              ["verification", "sellerVerification", 15],
+              ["disputes", "disputeFree", 15],
+            ].map(([code, labelKey, points]) => {
               const progress = Math.round(Math.max(0, Math.min(1, breakdown[code] || 0)) * 100);
               return (
                 <div key={code}>
-                  <div className="trust-factor-label"><span>{label}</span><span className="muted small">{points} · {progress}%</span></div>
+                  <div className="trust-factor-label"><span>{t(labelKey)}</span><span className="muted small">{t("upToPoints", { count: points })} · {progress}%</span></div>
                   <div className="track"><span className="fill" style={{ width: progress + "%" }} /></div>
                 </div>
               );
             })}
           </div>
-          <p className="muted small">More positive reviews and completed trades, operator verification, and resolving disputes help build trust.</p>
+          <p className="muted small">{t("trustRaises")}</p>
         </Card>
 
-        <Card title="Seller plan">
+        <Card title={t("plan")}>
           <div className="plan-card">
-            <Badge tone={plan === "boost" ? "ok" : "dim"}>{plan === "boost" ? "Boost plan" : "Free plan"}</Badge>
-            <p>{plan === "boost" ? "Your store currently has boosted visibility." : "Your store is on the free plan."}</p>
-            <p className="muted small">To change plans, contact the operator. Plan billing and checkout are not available here.</p>
+            <Badge tone={plan === "boost" ? "ok" : "dim"}>{plan === "boost" ? t("boostPlan") : t("freePlan")}</Badge>
+            <p>{plan === "boost" ? t("boostPlanDescription") : t("freePlanDescription")}</p>
+            <p className="muted small">{t("contactUpgrade")}</p>
           </div>
         </Card>
       </div>

@@ -51,7 +51,7 @@ export default function App() {
           ))}
         </nav>
         <div className="small" style={{ color: "#8f86a8" }}>{user.storeName || user.name}</div>
-        <button onClick={() => { setToken(""); setUser("anon"); }}>Log out</button>
+        <button onClick={() => { setToken(""); setUser("anon"); }}>{t("logout")}</button>
       </aside>
       <main className="main">
         <div className="topbar">
@@ -66,15 +66,16 @@ export default function App() {
 }
 
 function LoginGate({ onLogin }) {
+  const { t } = useLang();
   const [roleErr, setRoleErr] = useState(false);
   return (
     <>
       <Login
-        title="Seller Center"
+        title={t("sellerCenter")}
         hint="+251911000002 | +251911000008 | +251911000009"
         onLogin={(u) => { if (u.role === "seller" || u.role === "admin") onLogin(u); else setRoleErr(true); }}
       />
-      {roleErr && <div className="banner err" style={{ maxWidth: 380, margin: "10px auto" }}>This screen is for seller accounts.</div>}
+      {roleErr && <div className="banner err" style={{ maxWidth: 380, margin: "10px auto" }}>{t("sellerOnly")}</div>}
     </>
   );
 }
