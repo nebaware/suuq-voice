@@ -1,0 +1,62 @@
+.kiosk-app {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+
+.kiosk-actions, .kiosk-navigation, .section-heading, .stepper {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+
+.kiosk-navigation, .section-heading {
+  justify-content: space-between;
+}
+
+.kiosk-app .btn, .kiosk-app .tabs button {
+  min-height: 44px;
+}
+
+.kiosk-panel { margin-top: 1rem; }
+.sell-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 1rem;
+  margin-top: .8rem;
+}
+
+.sale-card, .queue-card {
+  box-shadow: 0 1px 3px rgba(28, 25, 57, .08);
+}
+.sale-card {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+.sale-card h3, .queue-card h3 { font-size: 1.25rem; }
+.quantity-sale { margin-top: auto; }
+.stepper {
+  justify-content: space-between;
+  margin: .6rem 0;
+}
+.stepper .btn { min-width: 48px; font-size: 1.3rem; }
+.stepper output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sale-button { width: 100%; min-height: 52px !important; }
+.queue-card { margin: .8rem 0; }
+.conflict-detail { color: #8a3507; font-weight: 600; }
+.demo-control {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .8rem;
+  background: #fdf0dd;
+  border-radius: 10px;
+}
+.demo-control input { width: 22px; height: 22px; flex: none; }
+
+@media (max-width: 760px) {
+  .kiosk-app { padding: 14px 12px 28px; }
+  .kiosk-actions { width: 100%; }
+  .kiosk-actions .primary { flex: 1; }
+}

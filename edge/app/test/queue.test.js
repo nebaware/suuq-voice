@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applySyncResults, localRemaining, pendingSales } from "../src/queue.js";
+import { applySyncResults, localRemaining, pendingSales, makeSale, markReentered } from "../src/queue.js";
+import { webcrypto } from "node:crypto";
+
+globalThis.crypto ??= webcrypto;
 
 const sale = (id, delta = 1) => ({ eventId: id, listingId: "L1", delta, baseVersion: 2 });
 
@@ -30,4 +33,35 @@ test("a duplicate preserves the server's previous outcome", () => {
     { eventId: "b", status: "duplicate", previous: "conflict" },
   ]);
   assert.deepEqual(next.map((event) => event.status), ["applied", "conflict"]);
+});
+
+test("offline sales reserve stock and advance the expected version in order", () => {
+  const listing = { id: "L1", version: 3, remaining: 5 };
+  const first = makeSale(listing, 2, []);
+  const second = makeSale(listing, 3, [first]);
+  assert.equal(first.baseVersion, 3);
+  assert.equal(second.baseVersion, 4);
+  assert.notEqual(first.eventId, second.eventId);
+  assert.equal(localRemaining(listing, [first, second]), 0);
+  assert.throws(() => makeSale(listing, 1, [first, second]));
+  assert.throws(() => makeSale(listing, 0.5, []));
+});
+
+test("re-entry retains the conflict and queues a new ID against fresh stock", () => {
+  const original = { ...sale("original"), status: "conflict" };
+  const replacement = makeSale({ id: "L1", version: 6, remaining: 7 }, 2, [original]);
+  const next = markReentered([original], original.eventId, replacement);
+  assert.equal(next[0].status, "reentered");
+  assert.equal(next[0].replacementId, replacement.eventId);
+  assert.equal(next[1].baseVersion, 6);
+  assert.notEqual(next[0].eventId, next[1].eventId);
+  assert.throws(() => markReentered(next, original.eventId, replacement));
+});
+
+test("a deliberately stale demo sale does not poison later version predictions", () => {
+  const listing = { id: "L1", version: 3, remaining: 5 };
+  const stale = makeSale(listing, 1, [], { stale: true });
+  const next = makeSale(listing, 1, [stale]);
+  assert.equal(stale.baseVersion, 999999);
+  assert.equal(next.baseVersion, 3);
 });
