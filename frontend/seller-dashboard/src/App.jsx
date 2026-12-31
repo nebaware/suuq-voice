@@ -19,9 +19,19 @@ export default function App() {
   });
   const [meLoaded, setMeLoaded] = useState(!getToken());
   const [view, setView] = useState("dashboard");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [toast, toastNode] = useToast();
 
   useEffect(() => onUnauthorized(() => { setToken(""); setUser("anon"); }), []);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
 
   // Session resume: a stored token is validated against /auth/me before use.
   useEffect(() => {
@@ -43,19 +53,28 @@ export default function App() {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="logo"><span className="dot">SV</span> Suuq Voice</div>
-        <nav>
+      {menuOpen && <button type="button" className="sidebar-backdrop" aria-label={t("closeMenu")} onClick={() => setMenuOpen(false)} />}
+      <aside className={"sidebar" + (menuOpen ? " open" : "")}>
+        <div className="sidebar-heading">
+          <div className="logo"><span className="dot">SV</span> Suuq Voice</div>
+          <button type="button" className="sidebar-close" aria-label={t("closeMenu")} onClick={() => setMenuOpen(false)}>×</button>
+        </div>
+        <nav id="seller-navigation" aria-label={t("sellerNavigation")}>
           {Object.entries(views).map(([k, v]) => (
-            <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{v.label}</button>
+            <button key={k} className={view === k ? "on" : ""} onClick={() => { setView(k); setMenuOpen(false); }}>{v.label}</button>
           ))}
         </nav>
         <div className="small" style={{ color: "#8f86a8" }}>{user.storeName || user.name}</div>
-        <button onClick={() => { setToken(""); setUser("anon"); }}>{t("logout")}</button>
+        <button onClick={() => { setMenuOpen(false); setToken(""); setUser("anon"); }}>{t("logout")}</button>
       </aside>
       <main className="main">
         <div className="topbar">
-          <h1>{views[view].label}</h1>
+          <div className="topbar-title">
+            <button type="button" className="menu-toggle" aria-label={t("openMenu")} aria-expanded={menuOpen} aria-controls="seller-navigation" onClick={() => setMenuOpen(true)}>
+              <span /><span /><span />
+            </button>
+            <h1>{views[view].label}</h1>
+          </div>
           <LangPicker lang={lang} setLang={setLang} />
         </div>
         {views[view].el}

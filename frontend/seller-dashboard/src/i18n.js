@@ -13,6 +13,9 @@ const KEY = "sv_lang";
 
 const dict = {
   language: { en: "Language", am: "ቋንቋ", orm: "Afaan", som: "Luqad" },
+  sellerNavigation: { en: "Seller navigation", am: "የሻጭ ዳሰሳ", orm: "Navigeeshinii gurguraa", som: "Hagidda iibiyaha" },
+  openMenu: { en: "Open menu", am: "ምናሌውን ክፈት", orm: "Baafata bani", som: "Fur liiska" },
+  closeMenu: { en: "Close menu", am: "ምናሌውን ዝጋ", orm: "Baafata cufi", som: "Xir liiska" },
   navDashboard: { en: "Dashboard", am: "ዳሽቦርድ", orm: "Daashiboodii", som: "Shaxda guud" },
   navInventory: { en: "Inventory", am: "ክምችት", orm: "Kuusaa", som: "Kaydka" },
   navProducts: { en: "Products", am: "እቃዎች", orm: "Oomishaalee", som: "Badeecadaha" },
