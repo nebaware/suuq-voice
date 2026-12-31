@@ -12,7 +12,7 @@
     "demo": "node scripts/demo.js",
     "seed": "node scripts/seed.js",
     "edge": "node frontend/edge-kiosk/client.js demo",
-    "test": "node --test backend/test/extraction.test.js backend/test/orders.test.js backend/test/receipts.test.js backend/test/recommend.test.js backend/test/insights.test.js backend/test/guard.test.js backend/test/chapa.test.js backend/test/loop.test.js backend/test/phase1.test.js backend/test/webauth.test.js backend/test/search2.test.js backend/test/dashboard.test.js backend/test/assistant.test.js backend/test/ussd-sms.test.js backend/test/edge.test.js backend/test/owner-side.test.js"
+    "test": "node --test backend/test/extraction.test.js backend/test/orders.test.js backend/test/receipts.test.js backend/test/recommend.test.js backend/test/insights.test.js backend/test/guard.test.js backend/test/chapa.test.js backend/test/loop.test.js backend/test/phase1.test.js backend/test/webauth.test.js backend/test/search2.test.js backend/test/dashboard.test.js backend/test/assistant.test.js backend/test/ussd-sms.test.js backend/test/edge.test.js backend/test/owner-side.test.js frontend/edge-kiosk/test/queue.test.js"
   },
   "engines": {
     "node": ">=18"

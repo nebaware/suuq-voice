@@ -1,130 +1,168 @@
-// Edge Kiosk local UI - owner-side skeleton (v2.2). Team 05 extends this per
-// docs/TEAMMATE_PROMPTS/05_EDGE_KIOSK_APP.md. The kiosk keeps working when the
-// internet is down: sales queue locally and sync as signed batches later.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "./i18n.js";
-import { Card, Badge, Loading, Empty, ErrorBox, useToast } from "./ui.jsx";
+import { Badge } from "./ui.jsx";
 import { signHex } from "./edge-sign.js";
 import { getJson, postJson } from "./net.js";
+import { applySyncResults, makeSale, markReentered, pendingSales } from "./queue.js";
+import { CatalogView, QueueView, SellView } from "./KioskViews.jsx";
 
 const DEV_KEY = "sv_kiosk_device";
 const QUEUE_KEY = "sv_kiosk_queue";
 const CATALOG_KEY = "sv_kiosk_catalog";
+const SYNC_KEY = "sv_kiosk_last_sync";
 
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+const load = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
 export default function App() {
   const { t, lang, setLang } = useLang();
   const [device, setDevice] = useState(() => load(DEV_KEY, null));
-  const [catalog, setCatalog] = useState(() => load(CATALOG_KEY, [])); // last known cloud truth
-  const [queue, setQueue] = useState(() => load(QUEUE_KEY, [])); // offline sale events
-  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
-  const [conflicts, setConflicts] = useState([]);
-  const [toast, toastNode] = useToast();
+  const [catalog, setCatalog] = useState(() => load(CATALOG_KEY, []));
+  const [queue, setQueue] = useState(() => load(QUEUE_KEY, []));
+  const queueRef = useRef(queue);
+  const [lastSync, setLastSync] = useState(() => load(SYNC_KEY, null));
+  const [connected, setConnected] = useState(() => navigator.onLine);
+  const [simulatedOffline, setSimulatedOffline] = useState(false);
+  const online = connected && !simulatedOffline;
+  const [view, setView] = useState("sell");
+  const [reentry, setReentry] = useState(null);
+  const busy = useRef(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
+    const up = () => setConnected(true);
+    const down = () => setConnected(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
   }, []);
 
-  // Local remaining = cloud truth minus everything queued while offline.
-  const remainingOf = useCallback((l) => {
-    const queuedDelta = queue.filter((e) => e.listingId === l.id).reduce((a, e) => a + e.delta, 0);
-    return Math.max(0, (l.remaining ?? l.quantity ?? 0) - queuedDelta);
-  }, [queue]);
+  const updateQueue = useCallback((next) => {
+    try {
+      save(QUEUE_KEY, next);
+      queueRef.current = next;
+      setQueue(next);
+      return true;
+    } catch {
+      setError("Device storage is unavailable. The sale could not be saved.");
+      return false;
+    }
+  }, []);
 
   const pullCatalog = useCallback(async () => {
-    if (!device) return;
-    const sig = await signHex(device.secret, device.id + "|catalog|" + (device.market || ""));
-    try {
-      const r = await getJson("/api/edge/catalog?deviceId=" + encodeURIComponent(device.id) + "&market=" + encodeURIComponent(device.market || "") + "&signature=" + sig);
-      setCatalog(r.listings || []);
-      save(CATALOG_KEY, r.listings || []);
-    } catch { /* offline: the cached catalog on this device keeps the stall selling */ }
-  }, [device]);
+    if (!device || !online) throw new Error("Connect to refresh the catalog.");
+    const signature = await signHex(device.secret, device.id + "|catalog|" + (device.market || ""));
+    const response = await getJson("/api/edge/catalog?deviceId=" + encodeURIComponent(device.id) +
+      "&market=" + encodeURIComponent(device.market || "") + "&signature=" + signature);
+    const listings = response.listings || [];
+    const now = new Date().toISOString();
+    save(CATALOG_KEY, listings);
+    save(SYNC_KEY, now);
+    setCatalog(listings);
+    setLastSync(now);
+    return listings;
+  }, [device, online]);
 
   const sync = useCallback(async () => {
-    if (!device || !queue.length || !navigator.onLine) return;
-    const base = [device.id, ...queue.map((e) => e.eventId + ":" + e.listingId + ":" + e.delta + ":" + (e.baseVersion || 0))].join("|");
-    const signature = await signHex(device.secret, base);
+    const pending = pendingSales(queueRef.current);
+    if (!device || !online || !pending.length || busy.current) return;
+    busy.current = true;
+    setIsSyncing(true);
+    setError("");
     try {
-      const results = await postJson("/api/edge/sync", { deviceId: device.id, events: queue, signature });
-      const arr = results.results || [];
-      const bad = arr.filter((r) => r.status === "conflict" || r.status === "error");
-      const applied = arr.filter((r) => r.status === "applied").length;
-      const dup = arr.filter((r) => r.status === "duplicate").length;
-      const badIds = new Set(bad.map((r) => r.eventId));
-      setQueue((q) => { const rest = q.filter((e) => !badIds.has(e.eventId)); save(QUEUE_KEY, rest); return rest; });
-      setConflicts(bad);
-      if (applied || dup) toast(applied + " synced" + (dup ? ", " + dup + " already known" : ""));
-      if (bad.length) toast(bad.length + " conflict(s) - re-enter against the fresh catalog");
-      pullCatalog(); // refresh cloud truth (also resolves local remaining)
-    } catch { /* stay offline; queue is durable on this device */ }
-  }, [device, queue, pullCatalog, toast]);
+      const base = [device.id, ...pending.map((event) =>
+        event.eventId + ":" + event.listingId + ":" + event.delta + ":" + (event.baseVersion || 0))].join("|");
+      const signature = await signHex(device.secret, base);
+      const response = await postJson("/api/edge/sync", { deviceId: device.id, events: pending, signature });
+      // If refreshing fails, leave events pending for an idempotent retry.
+      await pullCatalog();
+      updateQueue(applySyncResults(queueRef.current, response.results || []));
+    } catch (ex) {
+      setError(ex.message || "Sync failed. Sales remain saved on this device.");
+    } finally {
+      busy.current = false;
+      setIsSyncing(false);
+    }
+  }, [device, online, pullCatalog, updateQueue]);
 
-  // Auto-sync when connectivity returns.
-  useEffect(() => { if (online && device && queue.length) sync(); }, [online]); // eslint-disable-line
+  useEffect(() => {
+    if (!device || !online) return;
+    if (pendingSales(queueRef.current).length) sync();
+    else pullCatalog().catch((ex) => setError(ex.message || "Could not refresh catalog."));
+  }, [device, online, sync, pullCatalog]);
 
-  useEffect(() => { if (device) pullCatalog(); }, [device]); // eslint-disable-line
+  const refresh = async () => {
+    setRefreshing(true);
+    setError("");
+    try { return await pullCatalog(); }
+    catch (ex) { setError(ex.message || "Could not refresh catalog."); return null; }
+    finally { setRefreshing(false); }
+  };
 
-  const recordSale = (l) => {
-    const ev = { eventId: "ev-" + Date.now() + "-" + Math.random().toString(16).slice(2, 8), listingId: l.id, delta: 1, baseVersion: l.version || 1, ts: Date.now() };
-    setQueue((q) => { const next = [...q, ev]; save(QUEUE_KEY, next); return next; });
-    toast("Recorded: 1 x " + (l.product) + " - will sync" + (online ? " now" : " when back online"));
+  const recordSale = (listing, quantity, options = {}) => {
+    if (busy.current) return false;
+    try {
+      const sale = makeSale(listing, quantity, queueRef.current, options);
+      const next = options.originalId
+        ? markReentered(queueRef.current, options.originalId, sale)
+        : [...queueRef.current, sale];
+      if (!updateQueue(next)) return false;
+      setError("");
+      if (options.originalId) { setReentry(null); setView("queue"); }
+      return true;
+    } catch (ex) { setError(ex.message); return false; }
+  };
+
+  const reviewConflict = async (event) => {
+    const fresh = await refresh();
+    if (!fresh) return;
+    if (!fresh.some((listing) => listing.id === event.listingId)) {
+      setError("This listing is no longer in the cloud catalog.");
+      return;
+    }
+    setReentry(event);
+    setView("sell");
   };
 
   if (!device) return <Enroll onEnroll={(d) => { save(DEV_KEY, d); setDevice(d); }} />;
 
   return (
-    <div className="main" style={{ maxWidth: 1100, margin: "0 auto" }}>
-      <div className="topbar">
-        <h1>{t("kioskTitle")} <Badge tone="dim">{device.id}</Badge></h1>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Badge tone={online ? "ok" : "err"}>{online ? "online" : "offline - selling continues"}</Badge>
-          <Badge tone={queue.length ? "warn" : "dim"}>{queue.length} {t("queued")}</Badge>
-          <button className="btn primary" onClick={sync} disabled={!online || !queue.length}>{t("sync")}</button>
-          <button className="btn" onClick={() => { save(DEV_KEY, null); save(QUEUE_KEY, []); setDevice(null); setQueue([]); }}>Reset device</button>
-          <div className="tabs" style={{ marginBottom: 0 }}>
-            {["en", "am", "orm", "som"].map((c) => (
-              <button key={c} className={c === lang ? "on" : ""} onClick={() => setLang(c)}>{c.toUpperCase()}</button>
-            ))}
-          </div>
+    <main className="main kiosk-app">
+      <header className="topbar">
+        <div><div className="muted small">Suuq Voice</div><h1>{t("kioskTitle")} <Badge tone="dim">{device.id}</Badge></h1></div>
+        <div className="kiosk-actions">
+          <Badge tone={online ? "ok" : "err"}>{online ? "Online" : "Offline"}</Badge>
+          <button className="btn" onClick={() => { setSimulatedOffline(!simulatedOffline); setError(""); }}
+            disabled={!connected || isSyncing} aria-pressed={simulatedOffline}>
+            {simulatedOffline ? "End offline simulation" : "Simulate offline"}
+          </button>
+          <button className="btn primary" onClick={sync}
+            disabled={!online || !pendingSales(queue).length || isSyncing}>{isSyncing ? "Syncing…" : t("sync")}</button>
         </div>
+      </header>
+      <div className="kiosk-navigation">
+        <nav className="tabs" aria-label="Kiosk screens">
+          {["sell", "queue", "catalog"].map((item) => <button key={item} className={view === item ? "on" : ""}
+            aria-current={view === item ? "page" : undefined}
+            onClick={() => { setView(item); setReentry(null); }}>{item[0].toUpperCase() + item.slice(1)}
+            {item === "queue" && " (" + pendingSales(queue).length + ")"}</button>)}
+        </nav>
+        <div className="tabs" aria-label="Language">{["en", "am", "orm", "som"].map((code) =>
+          <button key={code} className={code === lang ? "on" : ""} onClick={() => setLang(code)}>{code.toUpperCase()}</button>)}</div>
       </div>
-
-      {conflicts.length > 0 && (
-        <div className="banner err">
-          Conflict policy: the cloud is authoritative. {conflicts.length} event(s) were rejected (stale base version). They stay visible here until re-entered against the fresh catalog below.
-          <button className="btn sm" style={{ marginLeft: 10 }} onClick={() => setConflicts([])}>acknowledge</button>
-        </div>
-      )}
-
-      <Card title="Catalog (cached on device)" right={online ? "live" : "offline copy"}>
-        {catalog.length === 0 ? <Empty text="No catalog yet - connect once to pull cloud truth" /> : (
-          <div className="grid two">
-            {catalog.map((l) => (
-              <div key={l.id} className="card">
-                <h2>{(l.titles && (l.titles[lang] || l.titles.en)) || l.product}</h2>
-                <div className="muted">{l.price} ETB / {l.unit} <Badge tone="dim">v{l.version || 1}</Badge></div>
-                <div style={{ margin: "8px 0" }}>
-                  {remainingOf(l) > 0
-                    ? <span>remaining on this device: <b>{remainingOf(l)}</b></span>
-                    : <Badge tone="warn">sold out locally</Badge>}
-                </div>
-                <button className="btn primary" style={{ minHeight: 48, width: "100%" }} disabled={remainingOf(l) <= 0} onClick={() => recordSale(l)}>
-                  {t("recordSale")}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-      {toastNode}
-    </div>
+      {error && <div className="banner err" role="alert">{error}</div>}
+      {!online && <div className="banner warn" role="status">Offline. Sales are saved on this device until you sync.</div>}
+      {view === "sell" && <SellView catalog={catalog} queue={queue} lang={lang} onSale={recordSale}
+        disabled={isSyncing || refreshing} reentry={reentry} onCancel={() => { setReentry(null); setView("queue"); }} />}
+      {view === "queue" && <QueueView queue={queue} catalog={catalog} lang={lang}
+        onReenter={reviewConflict} canRefresh={online && !refreshing && !isSyncing} />}
+      {view === "catalog" && <CatalogView catalog={catalog} lang={lang} lastSync={lastSync}
+        online={online} onRefresh={refresh} refreshing={refreshing || isSyncing} />}
+    </main>
   );
 }
 
