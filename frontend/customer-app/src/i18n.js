@@ -100,6 +100,7 @@ const dict = {
   aiGenerated: { en: "From a voice note", am: "ከድምጽ መልእክት", orm: "Ballee irraa", som: "Fariin cod ka imid" },
   qty: { en: "Quantity", am: "መጠን", orm: "Hedduu", som: "Tiro" },
   similar: { en: "Similar in this market", am: "በዚህ ገበያ ተመሳሳይ", orm: "Dirree kanaa wal fakkaatu", som: "Kuwa la mid ah suuqa" },
+  price: { en: "Price", am: "ዋጋ", orm: "Gatii", som: "Qiimo" },
   priceHistory: { en: "Recent price in this market", am: "በዚህ ገበያ የቅርብ ዋጋ", orm: "Gatii dhuma dirree kanaa", som: "Qiimaha dhawaan ee suuqa" },
   trendUp: { en: "rising", am: "እያስፋበት ነው", orm: "dabalaa jira", som: "kordhaya" },
   trendDown: { en: "falling", am: "እያስተካከለ ነው", orm: "guddaa jira", som: "hoos uaysa" },
@@ -260,6 +261,23 @@ const dict = {
     orm: "Deebiin beekamaa qabameen qofa - gatii bokkaa hin jiru.",
     som: "Jawaabaha waxay ku salaysan yihiin liisyada kaliya - qiimo loo ma malayn.",
   },
+
+  // ── share feature ────────────────────────────────────────────────────
+  share: { en: "Share", am: "አጋራ", orm: "Qoodsi", som: "Wadaag" },
+  shareProduct: { en: "Share product", am: "ምርት አጋራ", orm: "Oomisha qoodsi", som: "Alaabta wadaag" },
+  productLink: { en: "Product link", am: "ምርት ማገናኛ", orm: "Linkii oomishaa", som: "Linkiga alaabta" },
+  copied: { en: "Copied", am: "ተቅዋሟል", orm: "Baafame", som: "La nuqul qaaday" },
+  shareVia: { en: "Share via", am: "በሚተላለፍ", orm: "Ittiin qoodsi", som: "Ku wadaag" },
+  close: { en: "Close", am: "ዝጋ", orm: "Cufi", som: "Xir" },
+  left: { en: "left", am: "ቀርቷል", orm: "haqe", som: "ka haray" },
+  birr: { en: "birr", am: "ብር", orm: "birri", som: "birr" },
+
+  // ── wishlist feature ──────────────────────────────────────────────────
+  addToWishlist: { en: "Add to wishlist", am: "ወደ ፍላጎት ዝርዝር ጨምር", orm: "Fe'uu barbaachisaa keessatti dabali", som: "Ku dar liiska rabitaanka" },
+  removeFromWishlist: { en: "Remove from wishlist", am: "ከፍላጎት ዝርዝር አስወግድ", orm: "Fe'uu barbaachisaa irraa haqi", som: "Ka saar liiska rabitaanka" },
+  inWishlist: { en: "In wishlist", am: "በፍላጎት ዝርዝር ውስጥ", orm: "Fe'uu barbaachisaa keessa", som: "Liiska rabitaanka ku jira" },
+  addedToWishlist: { en: "Added to wishlist", am: "ወደ ፍላጎት ዝርዝር ተጨመረ", orm: "Fe'uu barbaachisaa keessatti dabalamte", som: "Liiska rabitaanka loogu daray" },
+  removedFromWishlist: { en: "Removed from wishlist", am: "ከፍላጎት ዝርዝር ተወግዷል", orm: "Fe'uu barbaachisaa irraa haqamte", som: "Liiska rabitaanka laga saaray" },
 
   // ── states / misc ────────────────────────────────────────────────────
   loading: { en: "Loading the market…", am: "ገበያው በመጫን ላይ…", orm: "Dirree fe'amaa jira…", som: "Suuqa ayaa la soo dejinayaa…" },
