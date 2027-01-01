@@ -208,14 +208,16 @@ export function mountApiV1(router, wrap) {
   }));
   router.add("GET", "/api/v1/orders/:id", h(async ({ request, env, url, params }) => {
     const user = await me(env.state, env, request, url);
+    const requestedLang = url.searchParams.get("lang");
+    const lang = ["en", "am", "orm", "som"].includes(requestedLang) ? requestedLang : user.lang || "am";
     const o = env.state.orders[params.id];
     if (!o) throw new ApiError(404, "order not found");
     if (o.buyerId !== user.id && o.sellerId !== user.id && user.role !== "admin") throw new ApiError(403, "not your order");
     const serial = (env.state.receiptsByOrder || {})[o.id];
     return json({
       ok: true,
-      order: orderCard(env.state, o, { lang: user.lang }),
-      receiptText: serial ? receiptText(env.state, serial, user.lang || "am") : null,
+      order: orderCard(env.state, o, { lang }),
+      receiptText: serial ? receiptText(env.state, serial, lang) : null,
     });
   }));
   router.add("POST", "/api/v1/orders/:id/pay", h(async ({ request, env, url, params }) => {

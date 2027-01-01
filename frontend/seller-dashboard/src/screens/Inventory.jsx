@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { get, fmtBirr } from "../api.js";
 import { Badge, Card, Empty, ErrorBox, Loading } from "../ui.jsx";
-
-function trendLabel(trend) {
-  return ({ up: "rising", down: "falling", flat: "flat" })[trend] || trend || "unknown";
-}
+import { translateMarket, translateProduct, translateTrend, useLang } from "../i18n.js";
 
 export default function Inventory() {
+  const { t, lang } = useLang();
   const [listings, setListings] = useState(null);
   const [priceHints, setPriceHints] = useState([]);
   const [err, setErr] = useState("");
@@ -64,15 +62,15 @@ export default function Inventory() {
 
   return (
     <div className="grid">
-      <Card title="Current stock" right={`${listings.length} active listings · ${lowStockCount} low stock`}>
+      <Card title={t("currentStock")} right={t("activeListingsLow", { listings: listings.length, count: lowStockCount })}>
         <p className="muted small">
-          Stock reflects active listings. Low stock means 20% or less of the original quantity remains.
+          {t("stockThreshold")}
         </p>
-        {listings.length === 0 ? <Empty text="No active listings to track" /> : (
+        {listings.length === 0 ? <Empty text={t("noActiveListings")} /> : (
           <div className="wrap"><table>
             <thead>
               <tr>
-                <th>Product</th><th>Market</th><th>Remaining</th><th>Sold</th><th>Kiosk sync</th><th>Stock status</th>
+                <th>{t("product")}</th><th>{t("market")}</th><th>{t("remaining")}</th><th>{t("sold")}</th><th>{t("kioskSync")}</th><th>{t("stockStatus")}</th>
               </tr>
             </thead>
             <tbody>
@@ -80,16 +78,16 @@ export default function Inventory() {
                 const low = listing.remaining <= listing.quantity * 0.2;
                 return (
                   <tr key={listing.id} className={low ? "inventory-low" : ""}>
-                    <td>{listing.title || listing.product} <span className="muted small">#{listing.id}</span></td>
-                    <td>{listing.marketName || listing.market || "-"}</td>
+                    <td>{listing.titles?.[lang] || translateProduct(listing.product, lang) || listing.title} <span className="muted small">#{listing.id}</span></td>
+                    <td>{translateMarket(listing.market, lang)}</td>
                     <td>{listing.remaining} / {listing.quantity} {listing.unit}</td>
                     <td>{listing.soldQty || 0} {listing.unit}</td>
                     <td>
-                      <span title="Offline kiosks use this listing version as the base for sales; devices are managed in the admin panel.">
+                      <span title={t("kioskTooltip")}>
                         <Badge tone="dim">v{listing.version || 1}</Badge>
                       </span>
                     </td>
-                    <td>{low ? <Badge tone="warn">Restock soon</Badge> : <Badge tone="ok">In stock</Badge>}</td>
+                    <td>{low ? <Badge tone="warn">{t("restockSoon")}</Badge> : <Badge tone="ok">{t("inStock")}</Badge>}</td>
                   </tr>
                 );
               })}
@@ -98,20 +96,20 @@ export default function Inventory() {
         )}
       </Card>
 
-      <Card title="Restock price hints">
-        {hintErr && <ErrorBox text="Some market price hints could not be loaded. Try again later." />}
+      <Card title={t("restockHints")}>
+        {hintErr && <ErrorBox text={t("priceHintsFailed")} />}
         {priceHints.length === 0 && !hintErr
-          ? <Empty text="Price hints appear for your top products with active listings" />
+          ? <Empty text={t("priceHintEmpty")} />
           : <div className="grid two">
             {priceHints.map(({ listing, suggestion }) => (
               <div className="inventory-price-hint" key={listing.product + ":" + listing.market}>
-                <strong>{listing.title || listing.product}</strong>
-                <span className="muted small">{listing.marketName || listing.market}</span>
+                <strong>{listing.titles?.[lang] || translateProduct(listing.product, lang) || listing.title}</strong>
+                <span className="muted small">{translateMarket(listing.market, lang)}</span>
                 {suggestion.median != null
-                  ? <span>Median: {fmtBirr(suggestion.median)} <span className="muted small">(trend {trendLabel(suggestion.trend)})</span></span>
+                  ? <span>{t("median")}: {fmtBirr(suggestion.median, lang)} <span className="muted small">({t("trend", { trend: translateTrend(suggestion.trend, lang) })})</span></span>
                   : <span className="muted small">
-                    No market median yet{suggestion.suggestedBand
-                      ? ` · typical range ${fmtBirr(suggestion.suggestedBand[0])}–${fmtBirr(suggestion.suggestedBand[1])}`
+                    {t("noMarketMedian")}{suggestion.suggestedBand
+                      ? " · " + t("typicalRange", { low: fmtBirr(suggestion.suggestedBand[0], lang), high: fmtBirr(suggestion.suggestedBand[1], lang) })
                       : ""}
                   </span>}
               </div>

@@ -64,5 +64,15 @@ export const get = (path, auth = false) => api(path, { auth });
 export const post = (path, body, auth = true, headers = {}) => api(path, { method: "POST", body, auth, headers });
 export const patch = (path, body, auth = true) => api(path, { method: "PATCH", body, auth });
 
-export const fmtBirr = (n) => (n === null || n === undefined || isNaN(n)) ? "-" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n) + " ETB";
-export const fmtDate = (ts) => (ts ? String(ts).slice(0, 10) : "-");
+export const fmtBirr = (n, lang = "en") => {
+  if (n === null || n === undefined || isNaN(n)) return "-";
+  const locale = { en: "en-ET", am: "am-ET", orm: "om-ET", som: "so-SO" }[lang] || "en-ET";
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n) + " ETB";
+};
+export const fmtDate = (ts, lang = "en") => {
+  if (!ts) return "-";
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return String(ts).slice(0, 10);
+  const locale = { en: "en-ET", am: "am-ET", orm: "om-ET", som: "so-SO" }[lang] || "en-ET";
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+};

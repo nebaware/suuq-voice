@@ -138,6 +138,10 @@ test("seller orders: inbox, reject reserved order releases stock, cash-confirm i
   assert.equal(res.status, 200);
   assert.equal(res.data.receipt.cashConfirmed, true);
   assert.equal(res.data.receipt.method, "cash");
+
+  res = await call("GET", "/api/v1/orders/" + cashOrderId + "?lang=orm", null, { authorization: "Bearer " + chaltu });
+  assert.equal(res.status, 200);
+  assert.match(res.data.receiptText, /^Ragaan /);
 });
 
 test("buyer bundle checkout: one payment session pays two orders, idempotent callback", async () => {

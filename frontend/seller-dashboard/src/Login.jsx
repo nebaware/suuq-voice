@@ -2,10 +2,11 @@
 // Demo logins are seeded on first boot of the API - password demo1234 for all.
 import React, { useState } from "react";
 import { post, setToken } from "./api.js";
-import { LANGS, useLang } from "./i18n.js";
+import { translateError, useLang } from "./i18n.js";
+import { LangPicker } from "./ui.jsx";
 
 export default function Login({ onLogin, title, hint }) {
-  const { lang, setLang } = useLang();
+  const { lang, setLang, t } = useLang();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,21 +32,21 @@ export default function Login({ onLogin, title, hint }) {
         <div className="brandline">
           <span className="dot">SV</span>
           <div>
-            <h1>{title}</h1>
-            <div className="muted small">Speak it, sell it.</div>
+            <h1>{title || t("sellerCenter")}</h1>
+            <div className="muted small">{t("tagline")}</div>
           </div>
         </div>
-        {err && <div className="banner err">{err}</div>}
+        {err && <div className="banner err">{translateError(err, lang)}</div>}
         <div className="field" style={{ marginTop: 14 }}>
-          <label htmlFor="phone">Phone (+251...)</label>
+          <label htmlFor="phone">{t("phonePlaceholder")}</label>
           <input id="phone" inputMode="tel" placeholder="+251911000002" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
         <div className="field">
-          <label htmlFor="pw">Password</label>
+          <label htmlFor="pw">{t("password")}</label>
           <input id="pw" type="password" placeholder="demo1234" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
-        <button className="btn primary" style={{ width: "100%" }} disabled={busy}>{busy ? "..." : "Log in"}</button>
-        {hint && <div className="muted small" style={{ marginTop: 12 }}>Demo logins (password demo1234):</div>}
+        <button className="btn primary" style={{ width: "100%" }} disabled={busy}>{busy ? t("loggingIn") : t("login")}</button>
+        {hint && <div className="muted small" style={{ marginTop: 12 }}>{t("demoLogins")}</div>}
         {hint && (
           <div className="chips">
             {hint.split("|").filter(Boolean).map((p) => (
@@ -53,11 +54,7 @@ export default function Login({ onLogin, title, hint }) {
             ))}
           </div>
         )}
-        <div className="chips">
-          {LANGS.map((l) => (
-            <button type="button" key={l.code} className={l.code === lang ? "on" : ""} onClick={() => setLang(l.code)}>{l.native}</button>
-          ))}
-        </div>
+        <LangPicker lang={lang} setLang={setLang} />
       </form>
     </div>
   );
