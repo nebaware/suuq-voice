@@ -7,6 +7,8 @@ import { ErrorBox, Loading, SkeletonGrid } from "./States.jsx";
 import { ProductCard } from "./ProductCard.jsx";
 import { Sparkline } from "./Sparkline.jsx";
 import { BadgeList } from "./BadgeList.jsx";
+import { ShareModal } from "./ShareModal.jsx";
+import { WishlistButton } from "./WishlistButton.jsx";
 import styles from "./ProductDetail.module.css";
 
 export function ProductDetail({ id }) {
@@ -17,6 +19,7 @@ export function ProductDetail({ id }) {
   const [err, setErr] = useState(null);
   const [qty, setQty] = useState(1);
   const [tick, setTick] = useState(0);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -79,6 +82,13 @@ export function ProductDetail({ id }) {
               </span>
               <span className="chip chipGhost">{p.marketName || p.market}</span>
               {p.aiProvenance && <span className="chip chipGhost">🎙 {t("aiGenerated")}</span>}
+              <button 
+                className="chip chipGhost" 
+                onClick={() => setShowShareModal(true)}
+                style={{ cursor: 'pointer' }}
+              >
+                📤 {t("share")}
+              </button>
             </div>
             <p style={{ color: "var(--muted)", fontSize: "0.88rem", margin: "8px 0" }}>
               {t("listedOn")} {fmtDate(p.createdAt, lang)}
@@ -102,6 +112,7 @@ export function ProductDetail({ id }) {
                 <button className="btn" onClick={reserve}>
                   {t("reserve")} · {fmtETB(p.price * qty, lang)}
                 </button>
+                <WishlistButton productId={p.id} />
               </div>
             )}
             {!user && (
@@ -185,6 +196,15 @@ export function ProductDetail({ id }) {
             ))}
           </div>
         </div>
+      )}
+
+      {showShareModal && data && (
+        <ShareModal
+          product={p}
+          onClose={() => setShowShareModal(false)}
+          t={t}
+          lang={lang}
+        />
       )}
     </div>
   );

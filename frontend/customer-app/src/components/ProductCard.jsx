@@ -1,6 +1,7 @@
 import { useApp } from "../store.jsx";
 import { navigate } from "../router.js";
 import { fmtETB, fmtQtyRemaining, stars, categoryIcon } from "../format.js";
+import { WishlistButton } from "./WishlistButton.jsx";
 
 // Shared product card. `card` is the /api/v1 productCard DTO (or a /api/deals
 // entry mapped to the same shape by the caller). No hardcoded data - everything
@@ -12,7 +13,11 @@ export function ProductCard({ card, showReasons = false }) {
   const low = !out && card.remaining !== null && card.remaining !== undefined && card.remaining <= 3;
 
   return (
-    <div className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, position: 'relative' }}>
+      <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>
+        <WishlistButton productId={card.id} size="small" />
+      </div>
+      
       <div
         style={{
           height: 76,
@@ -52,6 +57,21 @@ export function ProductCard({ card, showReasons = false }) {
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <span className="chip chipGhost">{card.marketName || card.market}</span>
+        <button 
+          className="chip chipGhost" 
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const shareUrl = window.location.origin + "/product/" + card.id + "?lang=" + lang;
+            navigator.clipboard.writeText(shareUrl).then(() => {
+              notify(t("productLink") + " " + t("copied"));
+            });
+          }}
+          style={{ cursor: 'pointer', padding: '4px 8px' }}
+          title={t("share")}
+        >
+          📤
+        </button>
         {out ? (
           <span className="chip chipBad">{t("outOfStock")}</span>
         ) : low ? (
