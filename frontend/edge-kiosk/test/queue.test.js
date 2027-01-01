@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applySyncResults, localRemaining, pendingSales, makeSale, markReentered } from "../src/queue.js";
+import { applySyncResults, localRemaining, pendingSales, makeSale, markReentered, syncPendingSales } from "../src/queue.js";
 import { webcrypto } from "node:crypto";
 
 globalThis.crypto ??= webcrypto;
@@ -64,4 +64,24 @@ test("a deliberately stale demo sale does not poison later version predictions",
   const next = makeSale(listing, 1, [stale]);
   assert.equal(stale.baseVersion, 999999);
   assert.equal(next.baseVersion, 3);
+});
+
+test("a conflict blocks later projected versions for the same listing", async () => {
+  const sent = [];
+  const events = [sale("a"), { ...sale("b"), baseVersion: 3 }, { ...sale("c"), listingId: "L2" }];
+  const results = await syncPendingSales(events, async (batch) => {
+    sent.push(batch.map((event) => event.eventId));
+    return batch.map((event) => ({ eventId: event.eventId, status: event.eventId === "a" ? "conflict" : "applied" }));
+  });
+  assert.deepEqual(sent, [["a", "c"]]);
+  assert.equal(results.find((result) => result.eventId === "b").status, "conflict");
+});
+
+test("successful retries advance each listing in order", async () => {
+  const sent = [];
+  await syncPendingSales([sale("a"), { ...sale("b"), baseVersion: 3 }], async (batch) => {
+    sent.push(batch.map((event) => event.eventId));
+    return batch.map((event) => ({ eventId: event.eventId, status: "duplicate", previous: "applied" }));
+  });
+  assert.deepEqual(sent, [["a"], ["b"]]);
 });
